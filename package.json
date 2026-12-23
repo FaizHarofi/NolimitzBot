@@ -54,8 +54,11 @@
   "allowScripts": {
     "@ffmpeg-installer/ffmpeg": true,
     "@ffmpeg-installer/linux-x64": true,
+    "baileys": true,
     "better-sqlite3": true,
+    "btch-downloader": true,
     "canvas": true,
+    "esbuild": true,
     "sharp": true,
     "protobufjs": true
   },
