@@ -1,26 +1,45 @@
 import fs from 'fs';
-import { exec } from 'child_process';
+import { spawn } from 'child_process';
+import { closeDatabase } from '../../lib/database.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const RESTARTING_FILE = 'restaring.txt';
 
-function saveRestartGroupId(groupId) {
+function saveRestartTarget(jid, key) {
   try {
-    const previousIds = fs.existsSync(RESTARTING_FILE)
-      ? fs
-          .readFileSync(RESTARTING_FILE, 'utf-8')
+    let entries = [];
+    if (fs.existsSync(RESTARTING_FILE)) {
+      const raw = fs.readFileSync(RESTARTING_FILE, 'utf-8').trim();
+      if (raw) {
+        entries = raw
           .split(/\r?\n/)
-          .map((id) => id.trim())
+          .map((line) => line.trim())
           .filter(Boolean)
-      : [];
-
-    if (!previousIds.includes(groupId)) {
-      previousIds.push(groupId);
+          .map((line) => {
+            if (line.startsWith('{')) {
+              try {
+                return JSON.parse(line);
+              } catch {
+                return null;
+              }
+            }
+            return { jid: line };
+          })
+          .filter(Boolean);
+      }
     }
 
-    fs.writeFileSync(RESTARTING_FILE, previousIds.join('\n'));
+    const exists = entries.some((e) => e.jid === jid && e.key?.id === key?.id);
+    if (!exists) {
+      entries.push({ jid, key });
+    }
+
+    fs.writeFileSync(
+      RESTARTING_FILE,
+      entries.map((e) => JSON.stringify(e)).join('\n'),
+    );
   } catch (error) {
-    console.error('Gagal menyimpan ID grup restart:', error);
+    console.error('Gagal menyimpan target restart:', error);
   }
 }
 
@@ -28,14 +47,12 @@ async function handle(sock, messageInfo) {
   const { remoteJid, message } = messageInfo;
 
   try {
-    // Kirim pesan reaksi sebagai tanda proses dimulai
+    // Kirim reaksi ⏰ sebagai tanda proses restart dimulai
     await sock.sendMessage(remoteJid, {
       react: { text: '⏰', key: message.key },
     });
 
-    if (remoteJid.endsWith('@g.us')) {
-      saveRestartGroupId(remoteJid);
-    }
+    saveRestartTarget(remoteJid, message.key);
 
     await sock.sendMessage(
       remoteJid,
@@ -45,9 +62,28 @@ async function handle(sock, messageInfo) {
       { quoted: message },
     );
 
-    await sleep(2000);
+    await sleep(1500);
 
-    exec(`node index`);
+    try {
+      sock.ev?.removeAllListeners?.();
+      sock.end?.(undefined);
+    } catch {}
+    try {
+      closeDatabase();
+    } catch {}
+
+    // Di Pterodactyl, keluar dengan exit code 1 agar Daemon otomatis me-restart container
+    // dengan bersih tanpa proses ganda. Di luar Pterodactyl, spawn proses baru lalu exit.
+    if (fs.existsSync('/home/container')) {
+      process.exit(1);
+    } else {
+      const child = spawn(process.execPath, ['index.js'], {
+        detached: true,
+        stdio: 'inherit',
+      });
+      child.unref();
+      process.exit(0);
+    }
   } catch (error) {
     console.error('Terjadi kesalahan:', error);
   }
