@@ -401,7 +401,9 @@ async function processMessage(sock, messageInfo) {
       } catch {}
 
       chatTahap(`Plugin ${command} dijalankan`, messageInfo);
+      const t0 = Date.now();
       const pluginResult = await plugin.handle(sock, messageInfo);
+      console.log(chalk.gray(`[CMD] ${command} selesai (${Date.now() - t0}ms) -> ${remoteJid}`));
       chatSelesai(`Plugin ${command} selesai`, messageInfo);
 
       logTracking(`Plugins - ${command} dijalankan oleh ${senderLid}`);
