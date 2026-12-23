@@ -1,10 +1,10 @@
-import whois from "whois";
+import { lookup } from "whois";
 import { promisify } from "util";
 
 import { reply } from "../../lib/utils.js";
 import { logCustom } from "../../lib/logger.js";
 
-const whoisLookup = promisify(whois.lookup);
+const whoisLookup = promisify(lookup);
 
 function extractDomain(url) {
   try {
