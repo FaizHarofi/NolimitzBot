@@ -1,0 +1,382 @@
+Update Resbot MD 5.5.2
+
+
+RINGKASAN
+=========
+- .on antibot tidak lagi menghapus/meng-kick orang biasa yang chat dari
+  WhatsApp Web / WhatsApp Desktop (PC/laptop)
+- Welcome template 3 kini tampil sebagai gambar, termasuk di grup yang
+  tidak punya deskripsi (sebelumnya jatuh ke teks saja)
+- .suit: lawan yang di-tag kini bisa membalas *terima* / *tolak*
+- .play, .ytmp3, .spotify: audio terkirim tapi tidak bisa diputar
+  sudah diperbaiki
+- .cekgila / .cekbucin / .cekcantik / .cekganteng / .cektolol kembali
+  memberi jawaban khusus saat yang di-tag adalah owner
+- [BARU] .done bisa membalas dengan gambar: atur lewat .setdone (kirim
+  foto dengan caption .setdone), atau kirim foto (mis. bukti transfer)
+  dengan caption .done sambil membalas pesanan
+- [BARU] .bmkg <nama daerah> (alias .cuaca): prakiraan cuaca BMKG 3 hari
+  per 3 jam. Contoh: .bmkg bandung, .bmkg kopo, .bmkg kopo bandung
+
+
+PERHATIAN SAAT UPDATE
+=====================
+- Tidak perlu npm install, tidak ada perubahan struktur database.
+- .bmkg mengunduh daftar kode wilayah Kemendagri (~3 MB) SEKALI saat
+  pertama dipakai, lalu disimpan di database/wilayah_cache.json.
+
+
+DETAIL
+======
+
+[BUG] .on antibot ikut menindak orang biasa
+File   : lib/serializeMessage.js, handle/MODE ON/handler.js
+Gejala : anggota biasa yang chat dari WhatsApp Web / Desktop ikut
+         dihapus pesannya dan di-kick.
+Alasan : pesan dengan ID berawalan 3EB0 sepanjang 22 karakter dianggap
+         bot, padahal itu juga format ID WhatsApp Web / Desktop resmi.
+Solusi : yang dianggap bot kini hanya pola yang tidak dipakai aplikasi
+         resmi: ID Baileys lama (BAE5…/16, 3EB0…/12) dan pesan
+         tombol/template/interaktif. Setiap tindakan antibot dicatat di
+         console: [ANTIBOT] <pengirim> di <grup> dianggap bot: <alasan>.
+         Konsekuensi: bot yang memakai Baileys versi baru dan hanya
+         mengirim teks biasa tidak lagi terdeteksi (tidak bisa dibedakan
+         dari WhatsApp Web).
+
+[BUG] Welcome type 3 hanya teks, tanpa gambar
+File   : lib/participant_update.js
+Gejala : .templatewelcome 3 — saat anggota masuk hanya teks yang
+         terkirim, padahal .teswelcome 3 tampil gambar.
+Alasan : API welcome3 menolak (400 "Parameter ... desk diperlukan")
+         bila deskripsi grup kosong; .teswelcome mengisi "-" sedangkan
+         welcome asli mengirim deskripsi apa adanya.
+Solusi : deskripsi kosong diisi "-" (nama/nama grup juga diberi
+         cadangan). Bila gambar tetap gagal, console kini menulis
+         alasan dari API: [WELCOME] Gagal membuat gambar template "3"
+         ... status=400: <alasan>.
+
+[BUG] .suit tidak bisa terima / tolak
+File   : plugins/GAMES/suit.js, handle/GAMES/suit.js
+Gejala : lawan yang di-tag mengetik terima/tolak tapi tidak ada respon.
+Alasan : lawan disimpan dalam satu bentuk JID (LID @lid atau nomor),
+         sedangkan pesan balasannya datang dalam bentuk lain, jadi tidak
+         pernah cocok.
+Solusi : semua bentuk JID pemain (nomor + LID) disimpan dan dicocokkan;
+         "Terima " dengan huruf besar/spasi juga diterima. Console
+         mencatat alasan bila terima/tolak diabaikan, mis. [SUIT]
+         "terima" diabaikan ...: pengirim bukan lawan yang di-tag.
+         Tambahan: timer 60 detik tidak lagi membatalkan tantangan baru
+         milik game berikutnya, dan "nyerah" hanya berlaku untuk pemain.
+
+[BUG] .play / .ytmp3 / .spotify: audio tidak bisa diputar
+File   : lib/utils.js (fungsi baru downloadAudio), plugins/DOWNLOAD/
+         play.js, plugins/DOWNLOAD/ytmp3.js, plugins/DOWNLOAD/spotify
+         download.js
+Gejala : pesan audio terkirim, tapi tidak bisa diputar di WhatsApp.
+Alasan : mimetype selalu ditulis 'audio/mp4', apa pun format file dari
+         server downloader. Bila server mengirim format lain (mis. MP3 =
+         audio/mpeg), label tidak cocok dengan isi file. Halaman error
+         HTML/JSON dari server juga ikut terkirim sebagai "audio".
+Solusi : downloadAudio() memakai content-type dari server sebagai
+         mimetype (cadangan audio/mp4), menolak respons HTML/JSON, dan
+         mencoba ulang sekali bila gagal. Bila tetap gagal, user
+         menerima pesan error, bukan audio rusak.
+
+[BUG] .cekgila dkk: owner dijawab sama seperti orang biasa
+File   : plugins/KERANG AJAIB/cek gila.js, cek bucin.js, cek cantik.js,
+         cek ganteng.js, cek tolol.js
+Gejala : .cekgila @owner memberi angka acak, bukan jawaban khusus owner.
+Alasan : mention diubah dulu ke nomor telepon (xxx@s.whatsapp.net) lalu
+         dicari apa adanya di owner_number, padahal owner biasanya
+         ditulis sebagai LID (xxx@lid). Formatnya tidak pernah cocok.
+Solusi : pakai isOwner() dari lib/users.js, yang mencocokkan LID
+         maupun nomor, dan ikut membaca owner dari database (.addowner).
+         Yang dicek: mention aslinya dan hasil konversinya.
+
+[FITUR] .done dengan gambar
+File   : plugins/STORE/done.js, plugins/STORE/setdone.js,
+         lib/participants.js
+Cara   : - Gambar tetap: kirim foto dengan caption .setdone [teks]
+           (atau balas foto dengan .setdone). Teks .setdone menjadi
+           caption gambar. .setdone hapusgambar = kembali teks saja,
+           .setdone reset = hapus teks + gambar.
+         - Gambar sekali pakai: kirim foto dengan caption .done sambil
+           membalas pesanan; foto itu dipakai (diutamakan dari gambar
+           .setdone).
+         Bila gambar gagal terkirim, balasan otomatis jatuh ke teks.
+
+[FITUR] .bmkg <nama daerah>
+File   : plugins/INFORMATION/bmkg.js (baru), lib/bmkg.js (baru)
+Cara   : .bmkg bandung / .bmkg kopo / .bmkg kopo bandung (alias .cuaca).
+         Menampilkan cuaca saat ini + prakiraan per 3 jam 2 hari ke
+         depan (suhu, kelembapan, angin) dari API publik BMKG.
+Ringkas: - Nama dicari di daftar kode wilayah Kemendagri (provinsi, kota/
+           kabupaten, kecamatan, kelurahan/desa). Kata tambahan
+           mempersempit lokasi (kopo bandung -> Kopo, Kota Bandung).
+         - Nama yang ada di banyak daerah: yang dipilih wilayah terluas
+           (kota/kab > kecamatan > desa), lalu daftar lokasi lain
+           ditampilkan beserta cara mempersempitnya.
+
+
+==========================================================================
+
+Update Resbot MD 5.5.1
+
+
+RINGKASAN
+=========
+- .play dan .playvid kini mencari lagu dengan scraper YouTube bawaan yang
+  baru (lebih cepat, ~1 detik). Bila gagal / tidak ada hasil, bot otomatis
+  mencari lewat API autoresbot sebagai cadangan, tidak langsung error
+- .yts / .ytsearch kembali berfungsi (sebelumnya selalu error "Parse Error:
+  Header overflow")
+- Paket yt-search dihapus dari dependensi (rusak, versi terbaru pun gagal)
+- .sa dari video tidak lagi macet bermenit-menit: stiker video kini selesai
+  dalam hitungan detik, selalu penuh kotak (potong tengah + buang garis hitam
+  bawaan video), dan suaranya dipotong pas sepanjang stiker
+- .sa: suara stiker dari sebagian video yang terkirim tapi tidak bisa
+  diputar diperbaiki (timestamp audio dinormalkan). Stiker bersuara kini
+  bisa sampai 30 detik (uji coba), sebelumnya 10 detik. Stiker dari
+  video kini lancar (min. 10 fps); video panjang dipendekkan otomatis
+- Console lebih rapi: .sa dan .wm hanya mencetak log saat ERROR
+- [BARU] .upch (owner): balas media (stiker, gambar, video, GIF, audio /
+  VN, dokumen) dengan .upch <link saluran> [caption] untuk mengunggahnya
+  ke saluran WhatsApp (bot harus admin saluran). Stiker bersuara ikut
+  terkirim dengan suaranya. Link / ID saluran wajib diisi.
+- .tiktok / .tt dan .tiktokmp3 / .ttmp3 kini memakai API downloader
+  autoresbot. Link pendek (vt./vm.tiktok.com) langsung bisa dipakai, dan
+  .ttmp3 tidak lagi bergantung pada tikwm.com
+
+
+PERHATIAN SAAT UPDATE
+=====================
+- Tidak perlu npm install, tidak ada perubahan database. Paket yt-search
+  dihapus dari package.json; folder node_modules/yt-search lama boleh
+  dibiarkan (tidak dipakai lagi) atau dibersihkan dengan npm install.
+- Pencarian cadangan .play / .playvid memakai APIKEY di config.js; bila
+  APIKEY kosong otomatis memakai APIKEY_FREE.
+
+
+DETAIL
+======
+
+[BARU] .upch — upload media ke saluran
+File   : plugins/OWNER/upch.js (baru), lib/stickerSuara.js,
+         lib/stickerAudioCache.js
+Cara   : balas media dengan .upch https://whatsapp.com/channel/xxxx
+         [caption] (atau ID 1203xxx@newsletter). Media yang didukung:
+         stiker, gambar, video, GIF, audio / VN, dokumen. Teks setelah
+         link / ID menjadi caption (gambar/video/dokumen); bila kosong
+         caption asli media dipakai. Link / ID WAJIB setiap kali;
+         .upch tanpa target hanya menampilkan bantuan (sengaja tidak ada
+         "saluran terakhir" supaya tidak salah kirim).
+         Alias: .upsaluran. Hanya owner.
+Ringkas: - Peran bot di saluran dicek dulu; bila bukan ADMIN/OWNER ditolak
+           dengan pesan jelas.
+         - Stiker suara (hasil .sa / dari orang lain) ikut terkirim dengan
+           suaranya. Stiker dikirim lewat newsletter.send (jalur media
+           saluran); suaranya diunggah TERENKRIPSI lewat jalur chat biasa
+           (seperti audio .sa) lalu ditempel sebagai audioMessage stiker.
+           Sudah diuji di WhatsApp: BERSUARA di saluran.
+         - Dicoba dan tidak dipakai: audio lewat jalur saluran tanpa
+           enkripsi, pembungkus audioStickerMessage, VN terpisah.
+         - unggahUlangAudio (.wm) dipecah: bagian unduh menjadi
+           unduhAudioStiker, dipakai bersama .upch. Perilaku .wm sama.
+         - Gambar / video / audio / dokumen dikirim langsung lewat
+           newsletter.send. Field asli ikut diteruskan: caption, ukuran,
+           durasi, thumbnail, gifPlayback (GIF), ptt + waveform (VN),
+           nama file dokumen. Mimetype memakai milik media asli.
+
+[UBAH] .tiktok / .tt dan .tiktokmp3 / .ttmp3 pakai API autoresbot
+File   : lib/tiktokApi.js (baru), plugins/DOWNLOAD/tiktok.js,
+         plugins/DOWNLOAD/tiktokmp3.js
+Alasan : .ttmp3 masih memakai scraper tikwm.com yang sering gagal, dan
+         .tt mengikuti redirect link pendek dulu (langkah tambahan yang
+         bisa gagal / timeout).
+Solusi : keduanya memanggil
+         api.autoresbot.com/api/downloader/tiktok?apikey=...&url=...
+         (APIKEY di config.js, bila kosong memakai APIKEY_FREE). Link
+         pendek vt./vm.tiktok.com dikirim langsung ke API. API hanya
+         memberi link video, jadi .ttmp3 mengunduh videonya lalu
+         mengambil audionya dengan ffmpeg (m4a/AAC). Setiap tahap punya
+         batas waktu supaya perintah tidak menggantung. Diuji dengan
+         https://vt.tiktok.com/ZSsg2dSAC/: video & audio berhasil.
+
+[BUG] .upch / .wm: stiker suara dianggap stiker biasa setelah bot restart
+File   : lib/stickerAudioCache.js
+Gejala : .upch pada stiker hasil .sa -> stiker sampai di saluran tanpa
+         suara (suara tidak ditemukan).
+Sebab  : WhatsApp membuang audioMessage dari stiker yang di-reply, jadi
+         bot mengandalkan ingatan (ID pesan -> audio). Ingatan itu hanya di
+         RAM, hilang saat bot restart.
+Solusi : ingatan stiker suara juga disimpan ke
+         database/additional/stiker_suara.json (maks 500 stiker, 14 hari).
+         Data biner (mediaKey dll.) disimpan base64. Pesan .upch saat suara
+         gagal diambil menjelaskan bahwa stiker dikirim tanpa suara.
+Catatan: stiker suara yang dibuat SEBELUM update ini tidak dikenal; buat
+         ulang dengan .sa atau forward stikernya ke chat bot.
+
+[BUG] .wm: stiker suara jadi stiker biasa (suaranya hilang) tanpa pemberitahuan
+File   : lib/stickerAudioCache.js, lib/stickerSuara.js, plugins/MAKER/wm.js,
+         plugins/OWNER/upch.js
+Gejala : .wm pada stiker suara -> hasilnya stiker tanpa suara, tanpa pesan
+         apa pun.
+Sebab  : suara stiker yang di-reply hanya dicari di ingatan bot lewat
+         chat + ID pesan. Stiker suara yang di-forward, dikirim ulang, atau
+         berasal dari chat lain punya ID berbeda -> tidak ketemu, lalu .wm
+         diam-diam jatuh ke jalur stiker biasa.
+Solusi : - Ingatan stiker suara juga dicari lewat SIDIK FILE stiker
+           (fileSha256 webp). Sidik tetap sama walau stiker di-forward /
+           dikirim ulang ke chat mana pun. Berlaku untuk .wm dan .upch.
+         - .wm memberi peringatan bila hasilnya terpaksa tanpa suara
+           (stiker suara yang tidak dikenali bot, atau suaranya gagal
+           diunduh).
+Hasil uji: ID sama / forward ke chat lain / setelah restart -> suara
+         DITEMUKAN; stiker lain -> tidak.
+         database/additional/stiker_suara.json masuk .gitignore.
+
+[BUG] .sa dari video macet > 8 menit / stiker tidak penuh / suara tidak bisa diputar
+File   : plugins/MAKER/stickeraudio.js
+Gejala : .sa membalas video -> "Macet di langkah \"buat stiker dari video\""
+         setelah ratusan detik (video ramai gerak). Video portrait jadi
+         stiker kecil di tengah dengan pinggiran transparan/hitam. Ada stiker
+         yang terkirim tapi suaranya tidak bisa diputar.
+Sebab  : stiker video dicoba sampai 17x encode ffmpeg (4 durasi x 4-5
+         tingkat kualitas) satu per satu, dan ffmpeg tidak pernah dibunuh
+         walau langkahnya sudah timeout. Video dikecilkan (contain), bukan
+         dipotong. Suara hanya dipotong bila selisihnya > 1 detik dari
+         panjang stiker.
+Solusi : - Ukuran ditaksir dulu dari sampel 2 detik, lalu langsung dipilih
+           fps/kualitas/durasi yang muat. Biasanya 1 encode penuh, maks 3.
+           Tiap ffmpeg dibunuh setelah 40 detik, seluruh langkah maks 100
+           detik.
+         - Video dipotong TENGAH jadi kotak dan diperbesar ke 512x512.
+           Garis hitam yang tertanam di video (cropdetect) dibuang dulu.
+         - Suara dipotong persis sepanjang animasi stiker.
+         - Upload ditolak 413 -> stiker dibuat ulang sekali dengan target
+           ukuran 70%.
+Hasil uji: contoh video ramai (9,8 dtk) -> 410 KB, durasi penuh, 2,9 dtk
+         di PC uji. Video berbingkai hitam -> penuh tanpa pita hitam.
+Catatan: perbaikan di atas ternyata belum cukup — 1.mp4 / 2.mp4 tetap
+         menghasilkan stiker yang suaranya tidak bisa diputar. Lihat
+         [BUG] berikutnya.
+
+[BUG] .sa: stiker terkirim tapi suaranya tidak bisa diputar
+File   : plugins/MAKER/stickeraudio.js
+Gejala : .sa dengan video 1.mp4 (9 dtk) / 2.mp4 (9,8 dtk) -> stiker
+         animasinya muncul, tapi suaranya tidak bisa diputar.
+Sebab  : stiker + suara dibuat sampai 10 detik (DURASI_MAKS = 10). Menurut
+         teardown APK WhatsApp, suara stiker ANIMASI dibatasi 5 detik (10
+         detik hanya untuk gambar diam). Semua hasil .sa adalah stiker
+         animasi (gambar pun dibungkus animasi 2 frame). Format audio
+         (ogg/opus mono 48 kHz) dan webp-nya sendiri sudah dicek valid.
+Solusi : - DURASI_MAKS 10 -> 5 detik: stiker video, suara video, VN/audio
+           dan TTS semuanya dipotong maks 5 detik.
+         - Durasi cadangan video bila kebesaran: [8,6,5,4,3] -> [4,3].
+         - Suara dipotong bila lebih panjang > 0,01 dtk dari stiker
+           (sebelumnya 0,1 dtk).
+Hasil uji: 1.mp4 / 2.mp4 -> stiker 5,0 dtk + suara opus 5,0 dtk.
+Catatan: batas 5 detik berasal dari teardown APK, bukan dokumen resmi
+         WhatsApp. Diuji di WhatsApp: 1.mp4 / 2.mp4 TETAP tidak bisa
+         diputar -> penyebab utamanya timestamp audio (lihat di bawah).
+
+[BUG] .sa: suara dari sebagian video tidak bisa diputar (timestamp negatif)
+File   : plugins/MAKER/stickeraudio.js (ekstrakAudio)
+Gejala : video 1.mp4 / 2.mp4 -> stiker muncul, suara tidak bisa diputar.
+         Video bisa.mp4 / bisa2.mp4 -> suara bisa diputar.
+Sebab  : codec, durasi, ukuran stiker dan suara keempat video setara;
+         satu-satunya pembeda: audio AAC 1.mp4 / 2.mp4 punya timestamp
+         awal sedikit NEGATIF (priming/edit list), jadi .ogg hasil konversi
+         "start: -0.000042" / "-0.000021" (granule halaman pertama < pre-skip
+         Opus). Video yang bisa: start 0.000396 / 0.024583 (positif).
+Solusi : ekstrakAudio memakai filter asetpts=N/SR/TB -> timestamp audio
+         dihitung ulang dari 0. Berlaku untuk semua sumber suara (video,
+         VN/audio, file mp3, TTS).
+Hasil uji: keempat video kini menghasilkan .ogg "start: 0.000000".
+         Diuji di WhatsApp: 1.mp4 / 2.mp4 kini BERSUARA (terbukti).
+
+[UBAH] .sa: batas durasi stiker bersuara 5 -> 30 detik (uji coba)
+File   : plugins/MAKER/stickeraudio.js
+Ringkas: - DURASI_MAKS = 30 (batas 5 detik sebelumnya ternyata bukan
+           penyebab suara gagal diputar). Berlaku untuk video, VN/audio,
+           mp3 dan TTS.
+         - Stiker video tetap harus <= 500 KB, jadi ditambah tingkat
+           kualitas rendah untuk video panjang (4 / 3 / 2 fps) dan durasi
+           cadangan [25, 20, 15, 12, 10, 8, 6, 5, 4, 3] bila tetap tidak muat.
+Hasil uji: video gabungan 28 dtk -> stiker 338 KB, durasi penuh 28 dtk,
+         ~3 fps (gerakan patah-patah), suara 28 dtk, proses 2,4 dtk.
+         1.mp4 (9 dtk) -> 410 KB, 8 fps.
+Catatan: batas durasi suara stiker di WhatsApp belum diketahui; perlu diuji
+         langsung. Bila suara panjang tidak bisa diputar, turunkan
+         DURASI_MAKS (10 / 5).
+
+[UBAH] .sa: stiker video tidak lagi patah-patah (minimal 10 fps)
+File   : plugins/MAKER/stickeraudio.js
+Gejala : stiker video dari .sa patah-patah (video panjang sampai 2-4 fps).
+Sebab  : supaya video sampai 30 dtk muat di 500 KB, fps diturunkan sampai
+         2 fps sebelum durasi dipendekkan.
+Solusi : - KELANCARAN DIUTAMAKAN: tingkat kualitas kini 15 / 12 / 10 fps
+           saja (tidak pernah < 10 fps). Bila tidak muat, DURASINYA yang
+           dipendekkan (cadangan 25..3 dtk), suara ikut dipotong.
+         - compression_level webp 4 -> 6: ukuran ~20% lebih kecil, jadi
+           fps/durasi bisa lebih tinggi (proses ~40% lebih lama).
+Hasil uji (sebelum -> sesudah):
+         1.mp4      : 9 dtk 8 fps   -> 9 dtk 10 fps (431 KB, 3,2 dtk)
+         2.mp4      : 9,8 dtk 8 fps -> 6 dtk 10 fps (417 KB, 4,6 dtk)
+         bisa2.mp4  :               -> 9,1 dtk 10 fps (454 KB)
+         bisa.mp4   :               -> 4 dtk 12 fps (437 KB)
+         video 28 dtk: 28 dtk 3 fps -> 9 dtk 10 fps (422 KB)
+Catatan: dengan batas 500 KB, stiker 512x512 yang lancar hanya muat
+         sekitar 5-9 dtk (tergantung ramainya video). Batas 30 dtk tetap
+         berlaku untuk gambar/stiker + suara (gambar tidak makan ukuran).
+
+[UBAH] Log console .sa / .wm hanya saat error
+File   : plugins/MAKER/stickeraudio.js, plugins/MAKER/wm.js
+Ringkas: baris "[SA] ✔ ..." dan "[WM] stiker dibalas: ..." tidak dicetak lagi.
+         Error tetap muncul. Untuk debug, jalankan bot dengan env SA_DEBUG=1.
+
+[BUG] .yts / .ytsearch selalu error "Parse Error: Header overflow"
+File   : plugins/DOWNLOAD/ytsearch.js, package.json, package-lock.json
+Gejala : .yts <judul> selalu membalas "Maaf, terjadi kesalahan ...
+         Detail Error: Parse Error: Header overflow".
+Sebab  : paket yt-search tidak bisa membaca response YouTube karena
+         headernya melebihi batas default Node. Versi terpasang (2.13.1)
+         sudah versi terbaru (rilis terakhir Mei 2025), jadi update paket
+         tidak menolong; hanya jalan bila Node dijalankan dengan flag global
+         --max-http-header-size.
+Solusi : .yts kini memakai scraper bawaan lib/ytSearch.js. Paket yt-search
+         dan dependensi turunannya dihapus (npm uninstall). Bila tidak ada
+         hasil, user dibalas "Tidak ada video yang ditemukan" (sebelumnya
+         crash membaca thumbnail hasil pertama).
+Hasil uji: .yts matahariku -> 19 hasil + thumbnail, format balasan sama.
+
+[BUG] .play / .playvid gagal total saat pencarian YouTube bermasalah
+File   : lib/ytSearch.js (baru), lib/ytdownloader.js,
+         plugins/DOWNLOAD/play.js, plugins/DOWNLOAD/playvid.js
+Gejala : .play / .playvid <judul> langsung membalas error / "Tidak dapat
+         menemukan video yang sesuai" ketika pencarian YouTube (yt-search) sedang
+         diblokir, timeout, atau tidak mengembalikan hasil, padahal lagunya
+         ada.
+Sebab  : pencarian hanya memakai satu sumber (yt-search) tanpa cadangan,
+         dan yt-search kini selalu gagal "Parse Error: Header overflow"
+         karena header response YouTube melebihi batas default Node.
+Solusi : pencarian kini 2 tahap:
+         1. scraper bawaan lib/ytSearch.js (pengganti yt-search: baca
+            ytInitialData dari halaman hasil pencarian, batas header 64 KB,
+            timeout 15 dtk, video live/upcoming dilewati). Data lengkap:
+            durasi, views, tanggal upload, thumbnail.
+         2. bila tahap 1 error ATAU kosong -> API autoresbot
+            /api/downloader/youtube?apikey=...&q=<judul>, hasil pertama
+            yang punya link dipakai.
+         Bila dua-duanya gagal, barulah user diberi pesan gagal. Setiap
+         perpindahan ke cadangan dicatat 1 baris di console ([PLAY] ... /
+         [PLAYVID] ...). Fungsi pencarian kini satu (cariYouTube di
+         lib/ytdownloader.js) dan dipakai bersama oleh .play dan .playvid.
+Hasil uji: scraper: 3 judul uji -> 19 hasil masing-masing, 0,8-1,7 dtk.
+         Scraper dipaksa error -> cadangan API tetap menemukan lagu (~3 dtk).
+         yt-search lama di server uji: gagal "Header overflow" (tidak dipakai
+         lagi oleh .play / .playvid).
+Catatan: hasil dari API cadangan tidak memuat durasi/views/tanggal upload,
+         jadi di caption .play baris itu tidak ditampilkan (tidak lagi muncul
+         "undefined"), di .playvid ditampilkan "-", dan cek batas durasi
+         1 jam dilewati untuk hasil cadangan.

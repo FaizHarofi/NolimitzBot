@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Environment & Local Secrets
+.env
+.env.*
+!.env.example
+local.config.js
+
+# WhatsApp Session & Runtime Data
+session/
+tmp/
+logs/
+*.log
+update_temp/
+update.zip
+update.lock
+
+# SQLite & Runtime State
+database/bot.db
+database/bot.db-shm
+database/bot.db-wal
+database/dashboard.json
+*.zip
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
