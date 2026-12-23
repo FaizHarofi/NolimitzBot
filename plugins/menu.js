@@ -13,7 +13,7 @@ import { isOwner, isPremiumUser } from '../lib/users.js';
 import fs from 'fs/promises';
 import path from 'path';
 
-import { buatThumbnailJpeg } from '../lib/zapo/mediaProcessor.js';
+import { prepareWAMessageMedia, generateWAMessageFromContent } from 'baileys';
 
 /* =========================
    CONFIG
@@ -180,37 +180,11 @@ async function sendMenuAudio(sock, jid, quoted) {
 
 async function sendInteractiveMenu(sock, jid, quoted, pushName, text, imageBuffer) {
   try {
-    // upload image
-    // zapo tidak punya padanan `prepareWAMessageMedia`: upload dilakukan
-    // eksplisit, lalu hasilnya dirakit sendiri menjadi imageMessage.
-    const uploaded = await sock.zapo.message.upload(imageBuffer, {
-      type: 'image',
-      mimetype: 'image/jpeg',
-    });
+    const { imageMessage } = await prepareWAMessageMedia(
+      { image: imageBuffer },
+      { upload: sock.waUploadToServer },
+    );
 
-    // Pesan ini dirakit sendiri sebagai proto mentah, jadi zapo tidak
-    // menjalankan media processor-nya. Tanpa jpegThumbnail, header menu
-    // tampil kosong sampai penerima menekan unduh.
-    const jpegThumbnail = await buatThumbnailJpeg(imageBuffer);
-
-    const imageMessage = {
-      url: uploaded.url,
-      directPath: uploaded.directPath,
-      mediaKey: uploaded.mediaKey,
-      fileSha256: uploaded.fileSha256,
-      fileEncSha256: uploaded.fileEncSha256,
-      fileLength: uploaded.fileLength,
-      mediaKeyTimestamp: uploaded.mediaKeyTimestamp,
-      mimetype: uploaded.mimetype ?? 'image/jpeg',
-      ...(jpegThumbnail ? { jpegThumbnail } : {}),
-    };
-
-    // create message
-    //
-    // Ditulis sebagai objek biasa, BUKAN `proto.X.create({...})`. Encoder proto
-    // zapo ditulis tangan dan tidak punya helper `create()` ala protobufjs
-    // (Baileys) — memanggilnya melempar "create is not a function", sehingga
-    // menu interaktif ini selalu gagal diam-diam dan jatuh ke fallback.
     const content = {
       viewOnceMessage: {
         message: {
@@ -245,9 +219,12 @@ async function sendInteractiveMenu(sock, jid, quoted, pushName, text, imageBuffe
       },
     };
 
-    // zapo mengirim Proto.IMessage mentah langsung lewat message.send —
-    // tidak perlu generateWAMessageFromContent + relayMessage terpisah.
-    return await sock.sendMessage(jid, content, { quoted });
+    const msg = generateWAMessageFromContent(jid, content, {
+      quoted,
+      userJid: sock.user?.id,
+    });
+    await sock.relayMessage(jid, msg.message, { messageId: msg.key.id });
+    return msg;
   } catch (err) {
     console.error('Interactive Menu Error:', err);
 

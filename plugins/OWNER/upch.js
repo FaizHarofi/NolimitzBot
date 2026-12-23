@@ -39,8 +39,16 @@ const POLA_JID = /(\d+@newsletter)/i;
 const PERAN_BOLEH = new Set(['ADMIN', 'OWNER']);
 
 /** Link / ID di teks -> metadata saluran (dengan peran bot di saluran itu). */
-async function cariSaluran(newsletter, { link, jid }) {
-  return link ? newsletter.fetchByInvite(link[1]) : newsletter.fetch(jid[1]);
+async function cariSaluran(sock, { link, jid }) {
+  const meta = link
+    ? await sock.newsletterMetadata('invite', link[1])
+    : await sock.newsletterMetadata('jid', jid[1]);
+  if (!meta) return null;
+  return {
+    ...meta,
+    jid: meta.id || jid?.[1],
+    viewerRole: meta.viewer_metadata?.role,
+  };
 }
 
 /** Field asli yang diteruskan per jenis media (selain media & mimetype). */
@@ -66,17 +74,13 @@ const NAMA_JENIS = {
   sticker: 'Stiker',
 };
 
-/** Konten newsletter.send untuk media non-stiker, menyalin field aslinya. */
+/** Konten sendMessage untuk media non-stiker di saluran. */
 function kontenMedia(mediaType, mediaMessage, buffer, caption) {
-  const konten = {
-    type: mediaType,
-    media: buffer,
-    mimetype: mediaMessage?.mimetype || MIME_BAWAAN[mediaType],
-  };
+  const mimetype = mediaMessage?.mimetype || MIME_BAWAAN[mediaType];
+  const konten = { [mediaType]: buffer, mimetype };
   for (const field of FIELD_MEDIA[mediaType] || []) {
     const nilai = mediaMessage?.[field];
     if (nilai === undefined || nilai === null) continue;
-    // Angka dari proto bisa berupa Long -> jadikan number biasa.
     konten[field] = typeof nilai === 'object' && typeof nilai.toNumber === 'function' ? nilai.toNumber() : nilai;
   }
   if (caption && FIELD_MEDIA[mediaType]?.includes('caption')) {
@@ -122,8 +126,9 @@ async function handle(sock, messageInfo) {
   const cmd = prefix + command;
   const teks = String(content || '').trim();
 
-  const newsletter = sock.zapo?.newsletter;
-  if (!newsletter) return reply(m, '_❌ Fitur saluran tidak tersedia di koneksi bot ini._');
+  if (typeof sock.newsletterMetadata !== 'function') {
+    return reply(m, '_❌ Fitur saluran tidak tersedia di koneksi bot ini._');
+  }
 
   const ctx = getContextInfo(message);
   const media = extractMedia(ctx?.quotedMessage ?? {});
@@ -144,7 +149,7 @@ async function handle(sock, messageInfo) {
     // 1. Saluran tujuan + pastikan bot admin.
     let info;
     try {
-      info = await cariSaluran(newsletter, target);
+      info = await cariSaluran(sock, target);
     } catch (error) {
       console.warn('[UPCH] saluran tidak ditemukan:', error?.message || error);
       return reply(m, '_❌ Saluran tidak ditemukan. Pastikan link / ID saluran benar._');
@@ -193,7 +198,7 @@ async function handle(sock, messageInfo) {
       const konten = kontenMedia(jenis, media.mediaMessage, buffer, caption);
       if (jenis === 'video' && konten.gifPlayback) label = 'GIF';
       if (jenis === 'audio' && konten.ptt) label = 'Pesan suara';
-      await newsletter.send(info.jid, konten);
+      await sock.sendMessage(info.jid, konten);
     }
 
     await sock.sendMessage(remoteJid, { react: { text: '✅', key: message.key } });

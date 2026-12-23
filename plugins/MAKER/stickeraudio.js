@@ -783,7 +783,7 @@ async function handle(sock, messageInfo) {
   if (typeof sock.waUploadToServer !== 'function') {
     return sock.sendMessage(
       remoteJid,
-      { text: '❌ Fitur ini butuh koneksi zapo-js (upload media manual tidak tersedia).' },
+      { text: '❌ Fitur ini butuh koneksi Baileys (upload media manual tidak tersedia).' },
       { quoted: message },
     );
   }

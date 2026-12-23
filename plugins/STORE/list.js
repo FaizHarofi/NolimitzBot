@@ -1,4 +1,4 @@
-import { proto } from "zapo-js";
+import { proto, generateWAMessageFromContent } from "baileys";
 import { getDataByGroupId } from "../../lib/list.js";
 import { applyTemplate } from "../../database/templates/list.js";
 import { getGroupMetadata } from "../../lib/cache.js";
@@ -244,36 +244,41 @@ async function sendPilihList(sock, remoteJid, keywordList, prefix) {
 
     // Bentuk 1: native flow (lihat catatan di atas)
     try {
-      await sock.sendMessage(remoteJid, {
-        viewOnceMessage: {
-          message: {
-            interactiveMessage: {
-              body: { text: keterangan },
-              footer: { text: `Resbot ${global.version}` },
-              nativeFlowMessage: {
-                buttons: [
-                  {
-                    name: "single_select",
-                    buttonParamsJson: JSON.stringify({
-                      title: "Pilih List",
-                      sections: sections.map((bagian) => ({
-                        title: bagian.title,
-                        // native flow memakai `id`, bukan `rowId`
-                        rows: bagian.rows.map((baris) => ({
-                          header: "",
-                          title: baris.title,
-                          description: baris.description,
-                          id: baris.rowId,
+      const msg = generateWAMessageFromContent(
+        remoteJid,
+        {
+          viewOnceMessage: {
+            message: {
+              interactiveMessage: {
+                body: { text: keterangan },
+                footer: { text: `Nolimitz ${global.version}` },
+                nativeFlowMessage: {
+                  buttons: [
+                    {
+                      name: "single_select",
+                      buttonParamsJson: JSON.stringify({
+                        title: "Pilih List",
+                        sections: sections.map((bagian) => ({
+                          title: bagian.title,
+                          // native flow memakai `id`, bukan `rowId`
+                          rows: bagian.rows.map((baris) => ({
+                            header: "",
+                            title: baris.title,
+                            description: baris.description,
+                            id: baris.rowId,
+                          })),
                         })),
-                      })),
-                    }),
-                  },
-                ],
+                      }),
+                    },
+                  ],
+                },
               },
             },
           },
         },
-      });
+        { userJid: sock.user?.id }
+      );
+      await sock.relayMessage(remoteJid, msg.message, { messageId: msg.key.id });
       return;
     } catch (error) {
       console.warn(

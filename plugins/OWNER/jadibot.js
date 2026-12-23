@@ -1,11 +1,13 @@
 import fs from "fs";
 import path from "path";
 
-import "../../lib/zapo/websocket-polyfill.js";
-import { WaClient } from "zapo-js";
-import { createSessionStore } from "../../lib/zapo/store.js";
-import { migrateSessionIfNeeded } from "../../lib/zapo/migrate.js";
-import { createBaileysCompatSocket } from "../../lib/zapo/socket.js";
+import makeWASocket, {
+  Browsers,
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  makeCacheableSignalKeyStore,
+  useSqliteAuthState,
+} from "baileys";
 
 import qrcode from "qrcode-terminal";
 import pino from "pino";
@@ -34,42 +36,41 @@ async function startNewSession(masterSessions, senderId, type_connection, durasi
     await fs.promises.mkdir(sessionFolder, { recursive: true });
   }
 
-  await migrateSessionIfNeeded(sessionFolder, (msg) =>
-    logWithTime("Migrasi", msg)
-  );
+  let version;
+  try {
+    const latest = await fetchLatestBaileysVersion();
+    version = latest.version;
+  } catch {}
 
-  const sessionStore = createSessionStore(sessionFolder);
-
-  const client = new WaClient(
-    {
-      store: sessionStore,
-      sessionId: "default",
-      auth: { deviceBrowser: "chrome", deviceOsDisplayName: "Ubuntu" },
-      history: { enabled: false }, // lihat lib/connection.js
-    },
-    logger
-  );
-
-  const sock = createBaileysCompatSocket(client, {
-    storeSession: sessionStore.session("default"),
+  const { state, saveCreds, close: closeAuth } = await useSqliteAuthState({
+    dbPath: path.join(sessionFolder, "baileys.sqlite"),
   });
 
-  // Kode pairing zapo diminta saat connect() berjalan, bukan sebelumnya.
-  // Pemicunya `auth_qr` yang PERTAMA — bukan `auth_pairing_required`, karena
-  // event itu baru muncul saat server me-refresh sesi pairing yang SUDAH ada.
-  // Lihat penjelasan lengkap di lib/connection.js.
-  if (type_connection == "pairing") {
-    let pairingRequested = false;
+  const sock = makeWASocket({
+    ...(version ? { version } : {}),
+    logger,
+    browser: Browsers.ubuntu("Chrome"),
+    auth: {
+      creds: state.creds,
+      keys: makeCacheableSignalKeyStore(state.keys, logger),
+    },
+    syncFullHistory: false,
+    shouldSyncHistoryMessage: () => false,
+  });
 
-    const mintaKodePairing = async () => {
-      if (pairingRequested) return;
+  sock.ev.on("creds.update", saveCreds);
+
+  let pairingRequested = false;
+
+  sock.ev.on("connection.update", async (update) => {
+    const { connection, lastDisconnect, qr } = update;
+
+    if (qr && type_connection === "pairing" && !sock.authState.creds.registered && !pairingRequested) {
       pairingRequested = true;
-
       try {
-        const code = await client.auth.requestPairingCode(senderId.trim());
+        const code = await sock.requestPairingCode(senderId.trim());
         logWithTime("System", `Pairing Code : ${code}`);
-        const textResponse = `⏳ _Jadibot ${senderId}_${infoDurasi}\n
-_Code Pairing :_ ${code}`;
+        const textResponse = `⏳ _Jadibot ${senderId}_${infoDurasi}\n\n_Code Pairing :_ ${code}`;
         await masterSessions.sock.sendMessage(
           masterSessions.remoteJid,
           { text: textResponse },
@@ -79,21 +80,7 @@ _Code Pairing :_ ${code}`;
         pairingRequested = false;
         danger("Jadibot", `Gagal meminta kode pairing: ${error?.message || error}`);
       }
-    };
-
-    client.on("auth_qr", mintaKodePairing);
-
-    client.on("auth_pairing_required", ({ forceManual } = {}) => {
-      if (!forceManual) return;
-      pairingRequested = false;
-      mintaKodePairing();
-    });
-  }
-
-  // Tidak ada `creds.update` di zapo — store menyimpan kredensial otomatis.
-
-  sock.ev.on("connection.update", async (update) => {
-    const { connection, lastDisconnect, qr } = update;
+    }
 
     if (qr && type_connection === "qr") {
       logWithTime("System", `Menampilkan QR`);
@@ -109,26 +96,24 @@ _Code Pairing :_ ${code}`;
     }
 
     if (connection === "close") {
-      // zapo memakai alasan berupa string, bukan status code numerik.
-      const reason = lastDisconnect?.error?.output?.statusCode || "Unknown";
+      try {
+        closeAuth();
+      } catch {}
+      const statusCode = lastDisconnect?.error?.output?.statusCode;
       const reasonMessages = {
-        failure_not_authorized: "Bad Session File, Start Again ...",
-        client_disconnected: "Connection closed, reconnecting...",
-        comms_stopped: "Connection Lost from Server, reconnecting...",
-        stream_error_replaced:
-          "Connection Replaced, Another New Session Opened",
-        stream_error_device_removed:
-          "Perangkat Terkeluar, Silakan Scan/Pairing Ulang",
-        stream_error_force_logout:
-          "Perangkat Terkeluar, Silakan Scan/Pairing Ulang",
-        stream_error_ack: "Restart Required, Restarting...",
-        failure_service_unavailable: "Connection TimedOut, Reconnecting...",
+        [DisconnectReason.badSession]: "Bad Session File, Start Again ...",
+        [DisconnectReason.connectionClosed]: "Connection closed, reconnecting...",
+        [DisconnectReason.connectionLost]: "Connection Lost from Server, reconnecting...",
+        [DisconnectReason.connectionReplaced]: "Connection Replaced, Another New Session Opened",
+        [DisconnectReason.loggedOut]: "Perangkat Terkeluar, Silakan Scan/Pairing Ulang",
+        [DisconnectReason.restartRequired]: "Restart Required, Restarting...",
+        [DisconnectReason.timedOut]: "Connection TimedOut, Reconnecting...",
       };
 
       const message =
-        reasonMessages[reason] || `Unknown DisconnectReason: ${reason}`;
+        reasonMessages[statusCode] || `Unknown DisconnectReason: ${statusCode}`;
 
-      if (update.isLogout) {
+      if (statusCode === DisconnectReason.loggedOut || statusCode === 401) {
         const sessionPath = path.join(SESSION_PATH, senderId);
         const sessionExists = fs.existsSync(sessionPath);
         if (sessionExists) {
@@ -140,14 +125,13 @@ _Code Pairing :_ ${code}`;
           );
         }
       }
-      if (reason === "stream_error_ack") {
+      if (statusCode === DisconnectReason.restartRequired || statusCode === 515) {
         logWithTime("System", message);
-        if (sock) {
-          await sock.ws.close(); // Tutup WebSocket
-        }
-
+        try {
+          sock.end?.(undefined);
+        } catch {}
         await connectToWhatsApp(`session/${senderId}`);
-      } else if (reason === "failure_service_unavailable") {
+      } else if (statusCode === DisconnectReason.timedOut || statusCode === 408) {
         await updateJadibot(senderId, "inactive");
         await masterSessions.sock.sendMessage(
           masterSessions.remoteJid,
@@ -170,16 +154,13 @@ _Code Pairing :_ ${code}`;
         { text: `✅ _Berhasil! Nomor *${senderId}* telah menjadi bot._${infoDurasi}` },
         { quoted: masterSessions.message }
       );
-      if (sock) {
-        await sock.ws.close(); // Tutup WebSocket
-        await connectToWhatsApp(`session/${senderId}`);
-      }
+      try {
+        sock.ev.removeAllListeners();
+        sock.end?.(undefined);
+        closeAuth();
+      } catch {}
+      await connectToWhatsApp(`session/${senderId}`);
     }
-  });
-
-  // zapo butuh connect() eksplisit (Baileys menyambung otomatis saat dibuat).
-  client.connect().catch((error) => {
-    danger("Jadibot", `Connect gagal: ${error?.message || error}`);
   });
 
   return sock;

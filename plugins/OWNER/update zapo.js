@@ -13,12 +13,11 @@ async function handle(sock, messageInfo) {
   let updateInfo = "";
 
   try {
-    // Dapatkan versi lama zapo-js
-    const pkgPath = require.resolve("zapo-js/package.json");
+    const pkgPath = require.resolve("baileys/package.json");
     const pkg = require(pkgPath);
     oldVersion = pkg.version;
   } catch (error) {
-    console.warn("[!] Gagal membaca versi lama zapo-js:", error.message);
+    console.warn("[!] Gagal membaca versi lama baileys:", error.message);
   }
 
   try {
@@ -26,23 +25,23 @@ async function handle(sock, messageInfo) {
       react: { text: "⏰", key: message.key },
     });
 
-    execSync("npm install zapo-js", { stdio: "ignore" });
+    execSync("npm install baileys@latest", { stdio: "ignore" });
 
     // Hapus cache require supaya bisa baca versi baru
-    const resolvedPath = require.resolve("zapo-js/package.json");
+    const resolvedPath = require.resolve("baileys/package.json");
     delete require.cache[resolvedPath];
 
     const newPkg = require(resolvedPath);
     newVersion = newPkg.version || "Tidak ditemukan";
 
     if (newVersion !== oldVersion) {
-      updateInfo = `✅ *zapo-js* berhasil diperbarui dari v${oldVersion} ke v${newVersion}`;
+      updateInfo = `✅ *baileys* berhasil diperbarui dari v${oldVersion} ke v${newVersion}`;
     } else {
-      updateInfo = `✅ *zapo-js* sudah versi terbaru: v${newVersion}`;
+      updateInfo = `✅ *baileys* sudah versi terbaru: v${newVersion}`;
     }
   } catch (err) {
-    console.error("[!] Gagal update zapo-js:", err.message);
-    updateInfo = "❌ Terjadi kesalahan saat memperbarui *zapo-js*";
+    console.error("[!] Gagal update baileys:", err.message);
+    updateInfo = "❌ Terjadi kesalahan saat memperbarui *baileys*";
   }
 
   await reply(m, updateInfo);
@@ -50,10 +49,8 @@ async function handle(sock, messageInfo) {
 
 export default {
   handle,
-  Commands: ["updatezapo", "updatebaileys", "updatebailey"],
-  // Nama berkasnya masih "updatebaileys" (biar link lama tak putus), tapi
-  // fiturnya sekarang meng-update zapo-js. Label menu ditulis eksplisit.
-  MenuCommands: ["updatezapo"],
+  Commands: ["updatebaileys", "updatebailey"],
+  MenuCommands: ["updatebaileys"],
   OnlyPremium: false,
   OnlyOwner: true,
 };

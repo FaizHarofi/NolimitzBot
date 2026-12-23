@@ -40,14 +40,6 @@ if (major < 20) {
 
   const BOT_NUMBER = config.phone_number_bot || '';
 
-  // ─── Auto-update library zapo-js ──────────────────────────────────────────
-  // Setel `true` agar bot otomatis memperbarui zapo-js (+ @zapo-js/store-sqlite)
-  // ke versi terbaru setiap start, dengan ROLLBACK otomatis bila update membuat
-  // bot gagal terhubung (lihat lib/zapoUpdater.js). Setel `false` untuk mematikan
-  // (versi dikunci sesuai package.json). Setelan ini SENGAJA di sini, bukan di
-  // config.js.
-  const AUTO_UPDATE_ZAPO = true;
-
   // ─── Fungsi report crash ─────────────────────────
   async function reportCrash(status) {
     // Laporan crash bisa diaktifkan nanti
@@ -142,27 +134,8 @@ if (major < 20) {
     initDatabase();
     console.log('[✔] SQLite database ready.');
 
-    // Jaga zapo-js selalu terbaru. WAJIB sebelum start_app(): koneksi WhatsApp
-    // baru membuka (dan meng-import) zapo-js di dalam start_app, jadi versi baru
-    // ikut terpakai. Rollback otomatis ditangani di dalam sinkronkanZapo.
-    try {
-      const { sinkronkanZapo } = await import('./lib/zapoUpdater.js');
-      await sinkronkanZapo({ autoUpdate: AUTO_UPDATE_ZAPO });
-    } catch (error) {
-      warning('Zapo', `Auto-update dilewati: ${error?.message || error}`);
-    }
-
     const { start_app } = await import('./lib/startup.js');
     await start_app();
-
-    // Setelah bot mencoba konek: verifikasi update zapo-js (hapus penanda bila
-    // koneksi berhasil; bila tidak, rollback dilakukan saat restart berikutnya).
-    try {
-      const { pantauVerifikasiZapo } = await import('./lib/zapoUpdater.js');
-      pantauVerifikasiZapo();
-    } catch {
-      // abaikan — verifikasi hanya penyempurnaan
-    }
 
     // Dashboard web dijalankan paling akhir (menunggu bot terhubung) dan
     // terpisah dari bot: kegagalan apa pun di sini tidak menghentikan bot.

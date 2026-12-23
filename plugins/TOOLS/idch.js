@@ -81,13 +81,23 @@ function susunTeks(info, cadangan = {}) {
   return `_✅ Informasi Saluran:_\n\n${baris.join("\n")}`;
 }
 
+async function ambilInfoSaluran(sock, type, key) {
+  const meta = await sock.newsletterMetadata(type, key);
+  if (!meta) return {};
+  return {
+    ...meta,
+    jid: meta.id,
+    subscribersCount: meta.subscribers,
+    creationTime: meta.creation_time,
+  };
+}
+
 async function handle(sock, messageInfo) {
   const { m, remoteJid, message, prefix, command, content } = messageInfo;
   const teks = String(content || "").trim();
 
   try {
-    const newsletter = sock.zapo?.newsletter;
-    if (!newsletter) {
+    if (typeof sock.newsletterMetadata !== "function") {
       return await reply(m, "_❌ Fitur saluran tidak tersedia di koneksi bot ini._");
     }
 
@@ -108,14 +118,11 @@ async function handle(sock, messageInfo) {
       react: { text: "⏰", key: message.key },
     });
 
-    // GUEST: bot belum tentu mengikuti saluran tersebut.
-    const opsi = { viewRole: "GUEST" };
-
     if (dariTerusan) {
       const cadangan = { jid: dariTerusan.newsletterJid, name: dariTerusan.newsletterName };
       let info = {};
       try {
-        info = await newsletter.fetch(cadangan.jid, opsi);
+        info = await ambilInfoSaluran(sock, "jid", cadangan.jid);
       } catch (err) {
         // ID tetap bisa ditampilkan walau detailnya gagal diambil.
         console.warn("[IDCH] Detail saluran gagal diambil:", err.message);
@@ -126,8 +133,8 @@ async function handle(sock, messageInfo) {
     let info;
     try {
       info = link
-        ? await newsletter.fetchByInvite(link[1], opsi)
-        : await newsletter.fetch(jid[1], opsi);
+        ? await ambilInfoSaluran(sock, "invite", link[1])
+        : await ambilInfoSaluran(sock, "jid", jid[1]);
     } catch (err) {
       console.warn("[IDCH] Saluran tidak ditemukan:", err.message);
       return await reply(

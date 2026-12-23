@@ -18,7 +18,12 @@ async function handle(sock, messageInfo) {
     // cukup dilindungi sendirian. Di zapo SELURUH state ada di zapo.sqlite,
     // jadi tanpa pengecualian ini perintah ini akan menghapus sesi bot
     // sepenuhnya dan memaksa pairing ulang.
-    const PROTECTED = ["creds.json", "zapo.sqlite", "zapo.sqlite-wal", "zapo.sqlite-shm"];
+    const PROTECTED = [
+      "creds.json",
+      "baileys.sqlite",
+      "baileys.sqlite-wal",
+      "baileys.sqlite-shm",
+    ];
 
     let sessions = fs
       .readdirSync(sessionPath)

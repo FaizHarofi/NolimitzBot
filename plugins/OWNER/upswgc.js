@@ -1,49 +1,32 @@
 import crypto from 'node:crypto';
-import { toZapoContent } from '../../lib/zapo/content.js';
+import { prepareWAMessageMedia, generateWAMessageFromContent } from 'baileys';
 import fs from 'fs';
 import path from 'path';
 
 import { downloadQuotedMedia, downloadMedia } from '../../lib/utils.js';
 
-/**
- * Rakit isi status (Proto.IMessage) dari konten gaya Baileys.
- *
- * Baileys punya `generateWAMessageContent` yang sekaligus mengunggah media.
- * zapo TIDAK punya padanan publiknya: `status.buildMessageContent` memang ada
- * di berkas tipe, tapi tidak diekspos saat runtime — `client.status` hanya
- * berisi setPrivacy, setUserMuted, send, dan revokeStatus. Karena itu media
- * diunggah manual lalu proto-nya dirakit sendiri, sama seperti di menu.js.
- */
 async function buildInnerContent(conn, content) {
-  // toZapoContent menormalkan bentuknya sekaligus mengisi mimetype.
-  const konten = await toZapoContent(content);
-
-  if (konten.type === 'text') {
-    return { extendedTextMessage: { text: konten.text } };
+  if (content.text && !content.image && !content.video) {
+    return { extendedTextMessage: { text: content.text } };
   }
 
-  if (konten.type !== 'image' && konten.type !== 'video') {
-    throw new Error(`Tipe media tidak didukung untuk status grup: ${konten.type}`);
+  if (content.image) {
+    const { imageMessage } = await prepareWAMessageMedia(
+      { image: content.image, caption: content.caption || '' },
+      { upload: conn.waUploadToServer },
+    );
+    return { imageMessage };
   }
 
-  const upload = await conn.zapo.message.upload(konten.media, {
-    type: konten.type,
-    mimetype: konten.mimetype,
-  });
+  if (content.video) {
+    const { videoMessage } = await prepareWAMessageMedia(
+      { video: content.video, caption: content.caption || '' },
+      { upload: conn.waUploadToServer },
+    );
+    return { videoMessage };
+  }
 
-  const media = {
-    url: upload.url,
-    directPath: upload.directPath,
-    mediaKey: upload.mediaKey,
-    fileSha256: upload.fileSha256,
-    fileEncSha256: upload.fileEncSha256,
-    fileLength: upload.fileLength,
-    mediaKeyTimestamp: upload.mediaKeyTimestamp,
-    mimetype: upload.mimetype ?? konten.mimetype,
-    caption: konten.caption,
-  };
-
-  return konten.type === 'image' ? { imageMessage: media } : { videoMessage: media };
+  throw new Error('Tipe media tidak didukung untuk status grup');
 }
 
 /**
@@ -121,8 +104,11 @@ async function groupStatus(conn, jid, content) {
     },
   };
 
-  // zapo mengirim Proto.IMessage mentah langsung, tanpa relayMessage terpisah.
-  return await conn.sendMessage(jid, wrapped);
+  const msg = generateWAMessageFromContent(jid, wrapped, {
+    userJid: conn.user?.id,
+  });
+  await conn.relayMessage(jid, msg.message, { messageId: msg.key.id });
+  return msg;
 }
 
 /**

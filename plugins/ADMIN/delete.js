@@ -8,11 +8,12 @@ import { getGroupMetadata, pesertaAdalahAdmin, nomorDari } from '../../lib/cache
  * mengecek apakah bot sendiri sudah admin (syarat menghapus pesan anggota).
  */
 function identitasBot(sock) {
-  const kredensial = sock?.zapo?.auth?.getCurrentCredentials?.() ?? null;
+  const me = sock?.authState?.creds?.me;
   return [
-    kredensial?.meJid,
-    kredensial?.meLid,
+    me?.id,
+    me?.lid,
     sock?.user?.id,
+    sock?.user?.lid,
     global.phone_number_bot,
   ].filter(Boolean);
 }
