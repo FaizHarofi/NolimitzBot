@@ -140,8 +140,8 @@ async function processMessage(sock, messageInfo) {
   const { remoteJid, isGroup, message, sender, senderLid, pushName, fullText, prefix, command } =
     messageInfo;
 
-  const isPremiumUsers = isPremiumUser(senderLid);
-  const isOwnerUsers = isOwner(senderLid);
+  const isPremiumUsers = isPremiumUser(senderLid) || isPremiumUser(sender);
+  const isOwnerUsers = isOwner(senderLid) || isOwner(sender);
 
   // ─── Deteksi DEV MODE (hanya log, TIDAK menindak) ──────────────────────
   // Di mode development, laporkan ke console kalau serialize MENGENALI pesan
