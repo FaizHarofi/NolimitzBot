@@ -1,6 +1,6 @@
 # Nolimitz MD
 
-Bot WhatsApp berbasis plugin (Node.js ESM + `zapo-js` + `better-sqlite3`) yang ringan, siap dijalankan di PC maupun panel Pterodactyl, dan dilengkapi sistem Multi-Provider API Registry.
+Bot WhatsApp berbasis plugin (Node.js ESM + `baileys` v7.3.0 + `better-sqlite3`) yang ringan, siap dijalankan di PC maupun panel Pterodactyl, dan dilengkapi sistem Multi-Provider API Registry.
 
 ## Fitur Utama
 
@@ -30,14 +30,14 @@ Bot WhatsApp berbasis plugin (Node.js ESM + `zapo-js` + `better-sqlite3`) yang r
 ## Instalasi & Menjalankan
 
 ```bash
-git clone <url-repo-github-kamu>
-cd nolimitz
-npm install
+git clone https://github.com/FaizHarofi/NolimitzBot.git
+cd NolimitzBot
+npm install --legacy-peer-deps
 ```
 
 1. Salin `local.config.example.js` menjadi `local.config.js` (atau edit langsung `config.js`) untuk mengatur `phone_number_bot`, `owner_number`, `type_connection`, dan `APIKEY`.
 2. Jika ingin menggunakan `.env` sebagai referensi variabel lingkungan, lihat `.env.example`.
-3. Jalankan bot:
+3. Jalankan bot (sesi WhatsApp tersimpan otomatis di `session/baileys.sqlite`):
 
 ```bash
 npm start
@@ -53,4 +53,4 @@ npm start
 
 - **Nolimitz Edition** — Pengembangan fitur tambahan AI, Downloader, Tools, Multi-Provider API Registry, dan UX (`typemenu`, `typereply`, `dashboard`, `setcmd`, dll.).
 - **Azhari Creative / Autoresbot** ([github.com/autoresbot/resbot-md](https://github.com/autoresbot/resbot-md) | [autoresbot.com](https://autoresbot.com)) — Base script **Resbot MD 5.5.2** (open source).
-- **zapo-js** & **better-sqlite3** — WhatsApp Web protocol & SQLite storage engine.
+- **WhiskeySockets / Baileys** ([github.com/WhiskeySockets/Baileys](https://github.com/WhiskeySockets/Baileys) | [baileys.wiki](https://baileys.wiki)) & **better-sqlite3** — WhatsApp Web protocol & SQLite storage engine.
