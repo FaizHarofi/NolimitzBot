@@ -5,7 +5,7 @@ node_modules/
 .env
 .env.*
 !.env.example
-local.config.js
+config.js
 
 # WhatsApp Session & Runtime Data
 session/

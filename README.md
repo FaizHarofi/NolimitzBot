@@ -35,7 +35,7 @@ cd NolimitzBot
 npm install --legacy-peer-deps
 ```
 
-1. Salin `local.config.example.js` menjadi `local.config.js` (atau edit langsung `config.js`) untuk mengatur `phone_number_bot`, `owner_number`, `type_connection`, dan `APIKEY`.
+1. Salin `config.js.example` menjadi `config.js` (atau jalankan langsung `npm start` untuk dibuatkan otomatis), lalu atur `OWNER_NAME`, `DATA_OWNER`, `CONNECTION`, dan `APIKEY` di `config.js`.
 2. Jika ingin menggunakan `.env` sebagai referensi variabel lingkungan, lihat `.env.example`.
 3. Jalankan bot (sesi WhatsApp tersimpan otomatis di `session/baileys.sqlite`):
 

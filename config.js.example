@@ -52,7 +52,7 @@ const VERSION = global.version; // don't edit
 const EMAIL = 'autoresbot@gmail.com';
 const REGION = 'Indonesia';
 const WEBSITE = 'autoresbot.com';
-const DATA_OWNER = []; // Isi di local.config.js atau di sini sebelum run (contoh: ['628xxxxxxxxxx'])
+const DATA_OWNER = []; // Isi dengan nomor WA / LID owner (contoh: ['628xxxxxxxxxx'])
 
 // Nama yang ditampilkan di command .owner.
 // Key  : nomor/LID owner (boleh ditulis polos, dengan @lid, atau @s.whatsapp.net)
@@ -176,32 +176,5 @@ const config = {
     port: DASHBOARD_PORT,
   },
 };
-
-// Override lokal (opsional): local.config.js tidak ikut ke git, dipakai untuk
-// pengaturan di komputer sendiri tanpa mengubah file ini. Isinya object dengan
-// key yang sama seperti `config` di atas; hanya key yang ditulis yang diganti.
-// Contoh: lihat local.config.example.js
-const LOCAL_CONFIG = new URL('./local.config.js', import.meta.url);
-if (fs.existsSync(LOCAL_CONFIG)) {
-  try {
-    const local = (await import(LOCAL_CONFIG.href)).default;
-    mergeConfig(config, local);
-    console.log('[CONFIG] local.config.js dipakai');
-  } catch (err) {
-    console.warn(`[CONFIG] local.config.js gagal dimuat, memakai config.js saja: ${err.message}`);
-  }
-}
-
-function mergeConfig(target, source) {
-  if (!isPlainObject(source)) return;
-  for (const [key, value] of Object.entries(source)) {
-    if (isPlainObject(value) && isPlainObject(target[key])) mergeConfig(target[key], value);
-    else target[key] = value;
-  }
-}
-
-function isPlainObject(value) {
-  return Object.prototype.toString.call(value) === '[object Object]';
-}
 
 export default config;

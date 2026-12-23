@@ -15,6 +15,7 @@ Script ini **TIDAK BOLEH DIPERJUALBELIKAN** dalam bentuk apa pun!
 */
 // ─── Setelan jaringan (IPv4 dulu, Happy Eyeballs 2 detik) ───
 // HARUS import pertama: dievaluasi sebelum modul lain sempat membuka koneksi.
+import fs from 'fs';
 import './lib/netBootstrap.js';
 
 // ─── Import modul internal via path relatif ───────────
@@ -35,6 +36,10 @@ if (major < 20) {
   // Tunggu 1 menit lalu exit
   setTimeout(() => process.exit(1), 60_000);
 } else {
+  if (!fs.existsSync('./config.js') && fs.existsSync('./config.js.example')) {
+    fs.copyFileSync('./config.js.example', './config.js');
+    console.log('[✔] config.js dibuat otomatis dari config.js.example');
+  }
   const config = (await import('./config.js')).default;
   process.env.TZ = config.timezone || 'Asia/Jakarta'; // Timezone utama
 
