@@ -1,10 +1,13 @@
 import fs from 'fs';
 import path from 'path';
+import { spawn } from 'child_process';
 import axios from 'axios';
 import extract from 'extract-zip';
 import fse from 'fs-extra';
 import config from '../../config.js';
-import { getSetting } from '../../lib/database.js';
+import { getSetting, closeDatabase } from '../../lib/database.js';
+
+const UPDATE_STATE_FILE = '.update_state.json';
 
 const WHITELIST = new Set([
   'config.js',
@@ -17,6 +20,8 @@ const WHITELIST = new Set([
   '.git',
   'session',
   'version.txt',
+  'restaring.txt',
+  UPDATE_STATE_FILE,
   'update_temp',
   'update.zip',
   'update.lock', // ✅ penting
@@ -24,6 +29,149 @@ const WHITELIST = new Set([
 
 function delay(ms) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+// ─── Pengecekan versi & changelog GitHub ─────────────────────────────
+
+function parseGitHubArchiveUrl(url) {
+  if (!url) return null;
+  let match = url.match(
+    /^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/archive\/(?:refs\/heads\/)?([^/]+?)\.zip(?:[?#].*)?$/i
+  );
+  if (match) {
+    return { owner: match[1], repo: match[2].replace(/\.git$/i, ''), branch: match[3] };
+  }
+  match = url.match(
+    /^https?:\/\/codeload\.github\.com\/([^/]+)\/([^/]+)\/zip\/(?:refs\/heads\/)?([^/?#]+)(?:[?#].*)?$/i
+  );
+  if (match) {
+    return { owner: match[1], repo: match[2].replace(/\.git$/i, ''), branch: match[3] };
+  }
+  return null;
+}
+
+function getLocalCommitSha(cwd) {
+  const statePath = path.join(cwd, UPDATE_STATE_FILE);
+  if (fs.existsSync(statePath)) {
+    try {
+      const state = JSON.parse(fs.readFileSync(statePath, 'utf-8'));
+      if (state?.sha) return state.sha;
+    } catch {}
+  }
+
+  // Fallback jika repo di-clone langsung via git
+  try {
+    const headPath = path.join(cwd, '.git', 'HEAD');
+    if (fs.existsSync(headPath)) {
+      const head = fs.readFileSync(headPath, 'utf-8').trim();
+      if (head.startsWith('ref: ')) {
+        const refPath = path.join(cwd, '.git', head.slice(5).trim());
+        if (fs.existsSync(refPath)) {
+          return fs.readFileSync(refPath, 'utf-8').trim();
+        }
+      } else if (/^[0-9a-f]{40}$/i.test(head)) {
+        return head;
+      }
+    }
+  } catch {}
+
+  return null;
+}
+
+function formatRelativeTime(isoDate) {
+  if (!isoDate) return '';
+  const diffMs = Date.now() - new Date(isoDate).getTime();
+  if (!Number.isFinite(diffMs) || diffMs < 0) return '';
+  const menit = Math.floor(diffMs / 60000);
+  if (menit < 1) return 'baru saja';
+  if (menit < 60) return `${menit} menit lalu`;
+  const jam = Math.floor(menit / 60);
+  if (jam < 24) return `${jam} jam lalu`;
+  const hari = Math.floor(jam / 24);
+  return `${hari} hari lalu`;
+}
+
+function formatWaktuUpdate(isoDate) {
+  if (!isoDate) return '-';
+  const tz = config.timezone || 'Asia/Jakarta';
+  const dateObj = new Date(isoDate);
+  if (Number.isNaN(dateObj.getTime())) return String(isoDate);
+  const formatted = new Intl.DateTimeFormat('id-ID', {
+    timeZone: tz,
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(dateObj);
+  const tzLabel = tz === 'Asia/Jakarta' ? 'WIB' : tz === 'Asia/Makassar' ? 'WITA' : tz === 'Asia/Jayapura' ? 'WIT' : tz;
+  const rel = formatRelativeTime(isoDate);
+  return rel ? `${formatted} ${tzLabel} (${rel})` : `${formatted} ${tzLabel}`;
+}
+
+async function fetchGitHubUpdateInfo(repoInfo, localSha) {
+  const headers = {
+    'User-Agent': 'NolimitzBot-Updater',
+    Accept: 'application/vnd.github+json',
+  };
+  const baseApi = `https://api.github.com/repos/${repoInfo.owner}/${repoInfo.repo}`;
+
+  const latestRes = await axios.get(
+    `${baseApi}/commits/${encodeURIComponent(repoInfo.branch)}`,
+    { headers, timeout: 15000 }
+  );
+
+  const latest = latestRes.data;
+  const latestSha = latest.sha;
+  const latestMessage = (latest.commit?.message || '-').split('\n')[0].trim();
+  const latestDate = latest.commit?.committer?.date || latest.commit?.author?.date || null;
+  const latestAuthor = latest.commit?.author?.name || latest.author?.login || '-';
+
+  let commits = [];
+  let aheadBy = null;
+
+  if (localSha && localSha !== latestSha) {
+    try {
+      const cmpRes = await axios.get(
+        `${baseApi}/compare/${encodeURIComponent(localSha)}...${encodeURIComponent(repoInfo.branch)}`,
+        { headers, timeout: 15000 }
+      );
+      aheadBy = cmpRes.data?.ahead_by ?? null;
+      commits = (cmpRes.data?.commits || []).slice().reverse().map((c) => ({
+        sha: c.sha,
+        message: (c.commit?.message || '-').split('\n')[0].trim(),
+        date: c.commit?.committer?.date || c.commit?.author?.date || null,
+      }));
+    } catch {
+      // Fallback jika localSha tidak ada di riwayat remote
+    }
+  }
+
+  if (!commits.length && (!localSha || localSha !== latestSha)) {
+    try {
+      const listRes = await axios.get(
+        `${baseApi}/commits?sha=${encodeURIComponent(repoInfo.branch)}&per_page=5`,
+        { headers, timeout: 15000 }
+      );
+      commits = (listRes.data || []).map((c) => ({
+        sha: c.sha,
+        message: (c.commit?.message || '-').split('\n')[0].trim(),
+        date: c.commit?.committer?.date || c.commit?.author?.date || null,
+      }));
+    } catch {
+      commits = [{ sha: latestSha, message: latestMessage, date: latestDate }];
+    }
+  }
+
+  return {
+    latestSha,
+    shortSha: latestSha.slice(0, 7),
+    message: latestMessage,
+    date: latestDate,
+    author: latestAuthor,
+    aheadBy,
+    commits,
+  };
 }
 
 // ─── Download dengan retry ───────────────────────────────────────────
@@ -51,6 +199,7 @@ function jelaskanError(error) {
   if (status === 502 || status === 503) return `Server GitHub sedang sibuk (HTTP ${status})`;
   if (status === 429) return 'Terlalu banyak permintaan ke GitHub (HTTP 429)';
   if (status === 404) return 'File update tidak ditemukan di GitHub (HTTP 404)';
+  if (status === 403) return 'Akses ke GitHub ditolak / rate limit tercapai (HTTP 403)';
   if (status) return `GitHub membalas HTTP ${status}`;
   if (error?.code === 'ENOTFOUND' || error?.code === 'EAI_AGAIN') {
     return 'Tidak bisa menghubungi GitHub (DNS gagal / tidak ada internet)';
@@ -83,8 +232,6 @@ async function unduhSekali(url, dest) {
     await new Promise((resolve, reject) => {
       const w = fs.createWriteStream(dest);
       res.data.on('data', setelUlangTimer);
-      // Dulu hanya error penulisan file yang ditangani. Koneksi yang putus di
-      // tengah download membuat promise ini tidak pernah selesai.
       res.data.on('error', (err) => {
         w.destroy();
         reject(err);
@@ -113,7 +260,7 @@ async function unduhSekali(url, dest) {
     fs.closeSync(fd);
   }
   if (kepala.toString('ascii') !== 'PK') {
-    throw new Error('File yang terunduh bukan zip yang valid (kemungkinan terpotong)');
+    throw new Error('File yang terunduh bukan zip yang valid (kemungkinan terpotong atau repo private)');
   }
 }
 
@@ -171,6 +318,14 @@ export async function applyUpdateIfExists() {
 
   console.log('🔁 Melanjutkan update...');
 
+  let pendingMeta = null;
+  try {
+    const rawLock = fs.readFileSync(lockFile, 'utf-8').trim();
+    if (rawLock.startsWith('{')) {
+      pendingMeta = JSON.parse(rawLock);
+    }
+  } catch {}
+
   try {
     const dirs = fs.readdirSync(tmp).filter((f) => {
       const full = path.join(tmp, f);
@@ -211,6 +366,23 @@ export async function applyUpdateIfExists() {
       }
     }
 
+    if (pendingMeta?.sha) {
+      fs.writeFileSync(
+        path.join(cwd, UPDATE_STATE_FILE),
+        JSON.stringify(
+          {
+            sha: pendingMeta.sha,
+            date: pendingMeta.date || null,
+            message: pendingMeta.message || '',
+            author: pendingMeta.author || '',
+            updatedAt: new Date().toISOString(),
+          },
+          null,
+          2
+        )
+      );
+    }
+
     // cleanup
     await fse.remove(tmp);
     await fse.remove(path.join(cwd, 'update.zip'));
@@ -233,6 +405,95 @@ export async function handle(sock, m) {
       jid,
       {
         text: '⚠️ *URL update belum diatur.*\nIsi `UPDATE_URL` di `config.js` dengan link archive zip repo GitHub kamu, mis:\n`https://github.com/username/repo/archive/refs/heads/main.zip`',
+      },
+      { quoted: m.message }
+    );
+  }
+
+  const arg = (m.content || '').trim().toLowerCase();
+  const isConfirm = ['confirm', 'y', 'yes', 'ya', 'lanjut'].includes(arg);
+  const isForce = ['force', 'paksa'].includes(arg);
+  const repoInfo = parseGitHubArchiveUrl(serverUrl);
+  const localSha = getLocalCommitSha(cwd);
+
+  // Mode cek / pra-konfirmasi (kecuali force)
+  let remoteInfo = null;
+  if (repoInfo) {
+    await sock.sendMessage(jid, {
+      react: { text: isConfirm || isForce ? '⏳' : '🔍', key: m.message.key },
+    });
+
+    try {
+      remoteInfo = await fetchGitHubUpdateInfo(repoInfo, localSha);
+    } catch (err) {
+      if (!isConfirm && !isForce) {
+        return await sock.sendMessage(
+          jid,
+          {
+            text: `⚠️ *Gagal memeriksa pembaruan dari GitHub*\n${jelaskanError(err)}\n\nJika tetap ingin mengunduh ulang, ketik *.update force*.`,
+          },
+          { quoted: m.message }
+        );
+      }
+    }
+
+    if (remoteInfo && !isForce) {
+      const isSameVersion = Boolean(localSha && localSha === remoteInfo.latestSha);
+
+      if (isSameVersion) {
+        await sock.sendMessage(jid, {
+          react: { text: '✅', key: m.message.key },
+        });
+        return await sock.sendMessage(
+          jid,
+          {
+            text:
+              `✅ *Bot sudah menggunakan versi terbaru!*\n\n` +
+              `• *Commit:* \`${remoteInfo.shortSha}\`\n` +
+              `• *Waktu update:* ${formatWaktuUpdate(remoteInfo.date)}\n` +
+              `• *Author:* ${remoteInfo.author}\n` +
+              `• *Catatan:* ${remoteInfo.message}\n\n` +
+              `_Tidak ada perubahan baru. Jika tetap ingin unduh ulang, ketik_ *.update force*.`,
+          },
+          { quoted: m.message }
+        );
+      }
+
+      if (!isConfirm) {
+        const maxTampil = 8;
+        const daftar = remoteInfo.commits
+          .slice(0, maxTampil)
+          .map((c, idx) => `${idx + 1}. \`${c.sha.slice(0, 7)}\` — ${c.message} _(${formatRelativeTime(c.date) || formatWaktuUpdate(c.date)})_`)
+          .join('\n');
+        const sisa = remoteInfo.commits.length > maxTampil
+          ? `\n...dan ${remoteInfo.commits.length - maxTampil} commit lainnya.`
+          : '';
+        const jumlahBaru = remoteInfo.aheadBy ? ` (${remoteInfo.aheadBy} commit baru)` : '';
+
+        return await sock.sendMessage(
+          jid,
+          {
+            text:
+              `📦 *Update Tersedia${jumlahBaru}!*\n\n` +
+              `• *Versi saat ini:* ${localSha ? `\`${localSha.slice(0, 7)}\`` : '_Belum tercatat_'}\n` +
+              `• *Versi terbaru:* \`${remoteInfo.shortSha}\`\n` +
+              `• *Waktu update:* ${formatWaktuUpdate(remoteInfo.date)}\n` +
+              `• *Author:* ${remoteInfo.author}\n\n` +
+              `📝 *Apa yang baru:*\n${daftar}${sisa}\n\n` +
+              `Ketik *.update confirm* untuk mengunduh dan menerapkan update.`,
+          },
+          { quoted: m.message }
+        );
+      }
+    }
+  } else if (!isConfirm && !isForce) {
+    return await sock.sendMessage(
+      jid,
+      {
+        text:
+          `📦 *Konfirmasi Update*\n\n` +
+          `URL update bukan format archive GitHub standar sehingga changelog otomatis tidak tersedia.\n` +
+          `Ketik *.update confirm* untuk melanjutkan unduh & restart.`,
       },
       { quoted: m.message }
     );
@@ -264,7 +525,7 @@ export async function handle(sock, m) {
     console.log('📦 Extracting...');
     await extract(zip, { dir: tmp });
 
-    await delay(500); // penting
+    await delay(500);
 
     // cek folder hasil extract
     const dirs = fs.readdirSync(tmp).filter((f) => {
@@ -274,28 +535,60 @@ export async function handle(sock, m) {
 
     if (!dirs.length) throw new Error('Extract gagal');
 
-    // buat lock (biar lanjut setelah restart)
-    fs.writeFileSync(lockFile, 'updating');
+    // buat lock (biar lanjut setelah restart + simpan metadata commit terbaru)
+    const lockPayload = remoteInfo
+      ? JSON.stringify({
+          sha: remoteInfo.latestSha,
+          date: remoteInfo.date,
+          message: remoteInfo.message,
+          author: remoteInfo.author,
+        })
+      : 'updating';
+    fs.writeFileSync(lockFile, lockPayload);
 
-    await sock.sendMessage(jid, {
-      text: `✅ File update sudah siap\n🔄 Restarting untuk apply update...`,
-      quoted: m.message,
-    });
+    const infoVersi = remoteInfo ? ` (\`${remoteInfo.shortSha}\`)` : '';
+    await sock.sendMessage(
+      jid,
+      {
+        text: `✅ File update sudah siap${infoVersi}\n🔄 Restarting untuk apply update...`,
+      },
+      { quoted: m.message }
+    );
 
-    setTimeout(() => process.exit(0), 1500);
+    await delay(1500);
+
+    try {
+      sock.ev?.removeAllListeners?.();
+      sock.end?.(undefined);
+    } catch {}
+    try {
+      closeDatabase();
+    } catch {}
+
+    if (fs.existsSync('/home/container')) {
+      process.exit(1);
+    } else {
+      const child = spawn(process.execPath, ['index.js'], {
+        detached: true,
+        stdio: 'inherit',
+      });
+      child.unref();
+      process.exit(0);
+    }
   } catch (e) {
     console.error('❌ Update gagal:', e.message);
 
-    // Sisa download/extract yang gagal tidak boleh tertinggal. update.lock
-    // belum dibuat di titik mana pun yang bisa gagal, jadi aman.
     await fse.remove(zip).catch(() => {});
     await fse.remove(tmp).catch(() => {});
 
     const infoPercobaan = e.jumlahPercobaan > 1 ? `\n\nSudah dicoba ${e.jumlahPercobaan}x.` : '';
-    await sock.sendMessage(jid, {
-      text: `❌ UPDATE FAILED\n${e.message}${infoPercobaan}\nSilakan ulangi *.update* beberapa menit lagi.`,
-      quoted: m.message,
-    });
+    await sock.sendMessage(
+      jid,
+      {
+        text: `❌ UPDATE FAILED\n${e.message}${infoPercobaan}\nSilakan ulangi *.update* beberapa menit lagi.`,
+      },
+      { quoted: m.message }
+    );
   }
 }
 
