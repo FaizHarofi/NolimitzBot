@@ -80,19 +80,24 @@ async function loadMenu() {
     }
 
     if (commands.length > 0) {
-      menu[category] = [...new Set(commands)];
+      menu[category] = [...new Set(commands)].sort((a, b) => a.localeCompare(b));
     }
   }
 
   try {
     const customs = listCustomEndpoints();
     if (customs.length > 0) {
-      menu.custom = customs.map((c) => c.command);
+      menu.custom = customs.map((c) => c.command).sort((a, b) => a.localeCompare(b));
     }
   } catch {}
 
+  const sortedMenu = {};
+  for (const key of Object.keys(menu).sort((a, b) => a.localeCompare(b))) {
+    sortedMenu[key] = menu[key];
+  }
+
   cachedBadges = badges;
-  return menu;
+  return sortedMenu;
 }
 
 export function getMenuBadges() {

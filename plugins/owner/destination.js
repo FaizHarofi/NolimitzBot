@@ -10,7 +10,7 @@ const MODE_MAP = {
     value: 'private',
     desc: 'Bot sekarang hanya merespons di *Chat Pribadi* saja (selain owner).',
   },
-  both: {
+  allchat: {
     value: 'both',
     desc: 'Bot sekarang merespons di *Grup & Chat Pribadi*.',
   },
