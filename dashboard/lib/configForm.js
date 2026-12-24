@@ -38,13 +38,6 @@ const SCHEMA = [
         ],
       },
       {
-        const: 'PAIRING_CODE',
-        label: 'Kode Pairing Custom',
-        type: 'pairing',
-        placeholder: 'Kosongkan = otomatis',
-        help: 'Tepat 8 karakter. Tidak boleh ada 0, I, O, U. Contoh: RESBTMD1',
-      },
-      {
         const: 'DESTINATION',
         label: 'Bot Merespon Di',
         type: 'select',
