@@ -1,5 +1,5 @@
 import { sendMessageWithMention, convertToJid } from '../lib/utils.js';
-import { listOwner } from '../lib/users.js';
+import { listOwner, parseOwnerEntry } from '../lib/users.js';
 import config from '../config.js';
 
 /** Samakan bentuk kunci: ambil digitnya saja (buang @lid/@s.whatsapp.net/device-id). */
@@ -7,21 +7,34 @@ function kunciNomor(nilai) {
   return String(nilai ?? '').replace(/[^0-9]/g, '');
 }
 
+function buildInlineOwnerNames() {
+  const map = {};
+  const entries = Array.isArray(config.owner_number) ? config.owner_number : [];
+  for (const entry of entries) {
+    const { id, name } = parseOwnerEntry(entry);
+    if (!id || !name) continue;
+    const digit = kunciNomor(id);
+    if (digit) map[digit] = name;
+  }
+  return map;
+}
+
 /**
  * Nama tampilan untuk satu owner, diambil berurutan dari:
- *   1. config.owner_names — dicocokkan lewat entri aslinya maupun digitnya,
- *      jadi boleh ditulis '628xx', '628xx@lid', atau '628xx@s.whatsapp.net'.
- *   2. config.owner_name — hanya kalau ownernya memang cuma satu, supaya
- *      beberapa owner tidak tampil dengan nama yang sama persis.
- *   3. nomornya sendiri — tetap lebih informatif daripada "Owner 1".
+ *   1. Nama inline di DATA_OWNER ("6282113069479, Izz").
+ *   2. config.owner_names — dicocokkan lewat entri aslinya maupun digitnya.
+ *   3. config.owner_name — hanya kalau ownernya memang cuma satu.
+ *   4. nomornya sendiri — tetap lebih informatif daripada "Owner 1".
  */
-function namaOwner(entriAsli, number, jumlahOwner) {
+function namaOwner(entriAsli, number, jumlahOwner, inlineNames) {
+  const digit = kunciNomor(entriAsli) || kunciNomor(number);
+  if (digit && inlineNames[digit]) return inlineNames[digit];
+
   const peta = config.owner_names ?? {};
 
   const langsung = peta[entriAsli];
   if (typeof langsung === 'string' && langsung.trim()) return langsung.trim();
 
-  const digit = kunciNomor(entriAsli) || kunciNomor(number);
   for (const [key, nama] of Object.entries(peta)) {
     if (kunciNomor(key) === digit && typeof nama === 'string' && nama.trim()) {
       return nama.trim();
@@ -37,6 +50,7 @@ export async function handle(sock, messageInfo) {
   const { remoteJid, message, sender, senderType } = messageInfo;
 
   const data = listOwner();
+  const inlineNames = buildInlineOwnerNames();
 
   let list = [];
 
@@ -44,7 +58,7 @@ export async function handle(sock, messageInfo) {
     // convert nomor ke jid dulu
     const numberJid = await convertToJid(sock, item);
     const number = numberJid.split('@')[0];
-    const nama = namaOwner(item, number, data.length);
+    const nama = namaOwner(item, number, data.length, inlineNames);
 
     // Nama dipakai apa adanya di N/FN. Titik dua & titik koma adalah pemisah
     // field vCard, jadi harus di-escape agar kartunya tidak rusak.

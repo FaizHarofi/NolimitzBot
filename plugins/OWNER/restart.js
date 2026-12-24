@@ -5,7 +5,7 @@ import { closeDatabase } from '../../lib/database.js';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const RESTARTING_FILE = 'restaring.txt';
 
-function saveRestartTarget(jid, key) {
+function saveRestartTarget(jid, key, msgContent) {
   try {
     let entries = [];
     if (fs.existsSync(RESTARTING_FILE)) {
@@ -31,7 +31,11 @@ function saveRestartTarget(jid, key) {
 
     const exists = entries.some((e) => e.jid === jid && e.key?.id === key?.id);
     if (!exists) {
-      entries.push({ jid, key });
+      entries.push({
+        jid,
+        key,
+        message: msgContent || { conversation: '.restart' },
+      });
     }
 
     fs.writeFileSync(
@@ -52,7 +56,7 @@ async function handle(sock, messageInfo) {
       react: { text: '⏰', key: message.key },
     });
 
-    saveRestartTarget(remoteJid, message.key);
+    saveRestartTarget(remoteJid, message.key, message.message);
 
     await sock.sendMessage(
       remoteJid,

@@ -52,12 +52,7 @@ const VERSION = global.version; // don't edit
 const EMAIL = 'autoresbot@gmail.com';
 const REGION = 'Indonesia';
 const WEBSITE = 'autoresbot.com';
-const DATA_OWNER = []; // Isi dengan nomor WA / LID owner (contoh: ['628xxxxxxxxxx'])
-
-// Nama yang ditampilkan di command .owner.
-// Key  : nomor/LID owner (boleh ditulis polos, dengan @lid, atau @s.whatsapp.net)
-// Value: nama yang ingin ditampilkan
-const OWNER_NAMES = {};
+const DATA_OWNER = []; // Contoh: ['628xxxxxxxxxx, NamaOwner'] atau ['628xxxxxxxxxx']
 
 // Konfiqurasi Chat
 const ANTI_CALL = false; // jika true (setiap yang nelpon pribadi akan di block)
@@ -119,7 +114,6 @@ const config = {
   bot_name: BOT_NAME,
   update_url: UPDATE_URL,
   owner_number: DATA_OWNER,
-  owner_names: OWNER_NAMES,
   owner_website: WEBSITE,
   owner_email: EMAIL,
   region: REGION,
