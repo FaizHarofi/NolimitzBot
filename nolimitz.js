@@ -102,7 +102,7 @@ if (mode === 'development') {
 }
 
 async function processMessage(sock, messageInfo) {
-  const { remoteJid, isGroup, message, sender, senderLid, pushName, fullText, prefix, command } =
+  const { remoteJid, isGroup, message, sender, senderLid, pushName, fullText, content, prefix, command } =
     messageInfo;
 
   const isPremiumUsers = isPremiumUser(senderLid) || isPremiumUser(sender);
