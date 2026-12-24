@@ -85,7 +85,7 @@ async function handle(sock, messageInfo) {
     const text = rawText.replace(/\n+/g, ' ');
 
     await sock.sendMessage(remoteJid, {
-      react: { text: '⏰', key: message.key },
+      react: { text: '⏳', key: message.key },
     });
 
     // instance dibuat per-request agar perubahan APIKEY langsung terpakai

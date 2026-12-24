@@ -24,7 +24,7 @@ async function handle(sock, messageInfo) {
 
     // Loading
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Memanggil API dengan penanganan kesalahan dan pengecekan respons

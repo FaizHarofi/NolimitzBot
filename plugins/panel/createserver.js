@@ -93,7 +93,7 @@ async function handle(sock, messageInfo) {
 
     // Indikator proses sedang berjalan
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Ambil data pengguna berdasarkan email

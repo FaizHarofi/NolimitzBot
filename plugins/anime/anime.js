@@ -44,7 +44,7 @@ async function handle(sock, messageInfo) {
   try {
     // React sementara proses
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     const api = new ApiAutoresbot(config.APIKEY);

@@ -25,7 +25,7 @@ async function handle(sock, messageInfo) {
   try {
     // Loading
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Panggil API

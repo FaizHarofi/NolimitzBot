@@ -56,7 +56,7 @@ async function handle(sock, messageInfo) {
     }
 
     // Reaksi loading — murni kosmetik, jangan sampai menggagalkan perintah.
-    await kirimAman({ react: { text: '⏰', key: message.key } });
+    await kirimAman({ react: { text: '⏳', key: message.key } });
 
     // Foto profil: dipakai sebagai avatar di kartu chat. getProfilePictureUrl
     // sudah punya fallback sendiri (foto default) bila WhatsApp menolak atau

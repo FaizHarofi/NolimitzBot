@@ -7,7 +7,7 @@ async function handle(sock, messageInfo) {
   const { remoteJid, message, prefix, command, content } = messageInfo;
 
   // Ikon loading untuk menunjukkan proses sedang berjalan
-  const loadingReaction = { react: { text: "⏰", key: message.key } };
+  const loadingReaction = { react: { text: "⏳", key: message.key } };
   const errorMessage =
     "Maaf, terjadi kesalahan saat memproses permintaan Anda. Coba lagi nanti.";
 

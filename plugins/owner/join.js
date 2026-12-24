@@ -21,7 +21,7 @@ async function handle(sock, messageInfo) {
 
     // Kirim reaksi ⏰ untuk menunjukkan sedang memproses
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Ekstrak ID grup dari tautan

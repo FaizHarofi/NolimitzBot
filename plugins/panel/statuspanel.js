@@ -44,7 +44,7 @@ _Pastikan Anda adalah pemilik *server panel* atau *admin panel* untuk mendapatka
 
     // Indikator proses sedang berjalan
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Generate data user testing

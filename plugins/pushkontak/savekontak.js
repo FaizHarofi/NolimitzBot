@@ -44,7 +44,7 @@ async function handle(sock, messageInfo) {
 
     // Kirim reaksi sementara untuk memberikan feedback
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Ambil metadata grup

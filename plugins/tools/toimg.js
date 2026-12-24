@@ -17,7 +17,7 @@ async function handle(sock, messageInfo) {
 
     if (mediaType === "sticker") {
       await sock.sendMessage(remoteJid, {
-        react: { text: "⏰", key: message.key },
+        react: { text: "⏳", key: message.key },
       });
 
       const media = isQuoted

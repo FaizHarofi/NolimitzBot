@@ -156,7 +156,7 @@ async function handle(sock, messageInfo) {
   surahNumber = surahNumber.toString().padStart(3, "0");
 
   await sock.sendMessage(remoteJid, {
-    react: { text: "⏰", key: message.key },
+    react: { text: "⏳", key: message.key },
   });
 
   try {

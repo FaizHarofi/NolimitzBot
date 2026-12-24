@@ -64,7 +64,7 @@ async function handle(sock, messageInfo) {
 
     // Indikator proses
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Ambil metadata grup dan profil pengguna

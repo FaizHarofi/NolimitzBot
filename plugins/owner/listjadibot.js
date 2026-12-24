@@ -8,7 +8,7 @@ async function handle(sock, messageInfo) {
   try {
     // Kirim reaksi sebagai tanda sedang diproses
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Path folder sesi

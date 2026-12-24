@@ -29,7 +29,7 @@ async function handle(sock, messageInfo) {
 
     // Kirim reaksi "⏳" sebagai indikasi sedang memproses
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Dulu di sini dikirim node IQ mentah lalu hasilnya dibaca lewat

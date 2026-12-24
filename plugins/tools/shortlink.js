@@ -76,7 +76,7 @@ async function handle(sock, messageInfo) {
   }
   const url = urlMatch[0];
 
-  await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
+  await sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } });
 
   const hasil = await shorten(url);
 

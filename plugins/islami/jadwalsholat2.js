@@ -22,7 +22,7 @@ async function handle(sock, messageInfo) {
     }
 
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
     const api = new ApiAutoresbot(config.APIKEY);
     const buffer = await api.getBuffer(`/api/maker/jadwalsholat`, {

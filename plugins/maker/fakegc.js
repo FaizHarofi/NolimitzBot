@@ -41,7 +41,7 @@ async function handle(sock, messageInfo) {
       return;
     }
 
-    await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
+    await sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } });
 
     // Urutan foto: gambar yang dikirim / di-reply, lalu foto grup (kalau di
     // grup), lalu foto profil pengirim.

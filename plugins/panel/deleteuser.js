@@ -35,7 +35,7 @@ async function handle(sock, messageInfo) {
 
     // Validasi lolos, kirim reaksi
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Panggil fungsi deleteUser

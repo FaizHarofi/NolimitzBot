@@ -82,7 +82,7 @@ async function handle(sock, messageInfo) {
 
     // Kirimkan pesan loading dengan reaksi emoji
     await sock.sendMessage(remoteJid, {
-      react: { text: '⏰', key: message.key },
+      react: { text: '⏳', key: message.key },
     });
 
     // Bersihkan konten teks

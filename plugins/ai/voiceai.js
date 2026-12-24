@@ -48,7 +48,7 @@ async function handle(sock, messageInfo) {
 
     // Loading
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Jawaban AI dibuat sesingkat mungkin agar aman untuk TTS

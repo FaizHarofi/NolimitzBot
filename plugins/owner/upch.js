@@ -142,7 +142,7 @@ async function handle(sock, messageInfo) {
     .replace(target.link?.[0] ?? target.jid?.[0] ?? '', '')
     .trim();
 
-  await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
+  await sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } });
 
   let mediaPath;
   try {

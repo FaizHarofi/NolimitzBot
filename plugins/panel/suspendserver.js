@@ -29,7 +29,7 @@ async function handle(sock, messageInfo) {
   const apiUrl = `${config.PANEL.URL.replace(/\/$/, '')}/api/application/servers/${serverId}/${action}`;
 
   try {
-    await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
+    await sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } });
 
     await axios.post(
       apiUrl,

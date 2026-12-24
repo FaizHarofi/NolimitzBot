@@ -16,7 +16,7 @@ async function handle(sock, messageInfo) {
   const { remoteJid, message, type, isQuoted, content, prefix, command } = messageInfo;
   try {
     await sock.sendMessage(remoteJid, {
-      react: { text: '⏰', key: message.key },
+      react: { text: '⏳', key: message.key },
     });
 
     const mediaType = isQuoted ? isQuoted.type : type;

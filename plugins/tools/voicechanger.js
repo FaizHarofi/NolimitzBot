@@ -58,7 +58,7 @@ async function handle(sock, messageInfo) {
 
     // Reaksi loading
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Pastikan folder tmp ada

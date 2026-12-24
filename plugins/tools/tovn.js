@@ -18,7 +18,7 @@ async function handle(sock, messageInfo) {
 
     // Tampilkan reaksi "Loading"
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Download media

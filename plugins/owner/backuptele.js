@@ -55,7 +55,7 @@ async function kirimChatId(sock, messageInfo, tokenArg) {
   }
 
   try {
-    await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
+    await sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } });
 
     let { bot, chats } = await cariChatId(token);
     const namaBot = bot?.username ? `@${bot.username}` : 'bot kamu';
@@ -127,7 +127,7 @@ async function handle(sock, messageInfo) {
 
   try {
     await sock.sendMessage(remoteJid, {
-      react: { text: '⏰', key: message.key },
+      react: { text: '⏳', key: message.key },
     });
 
     stage = STAGE.UPLOAD;

@@ -41,7 +41,7 @@ _${prefix + command} wanita Indonesia sedang berada di pantai saat matahari terb
 
     await sock.sendMessage(remoteJid, {
       react: {
-        text: '⏰',
+        text: '⏳',
         key: message.key,
       },
     });

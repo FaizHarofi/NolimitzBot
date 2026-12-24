@@ -38,7 +38,7 @@ async function handle(sock, messageInfo) {
     );
   }
 
-  await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
+  await sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } });
 
   try {
     const hasil = await cariWilayah(content);

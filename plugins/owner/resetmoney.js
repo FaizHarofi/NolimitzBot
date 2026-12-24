@@ -4,7 +4,7 @@ async function handle(sock, messageInfo) {
   const { remoteJid, message } = messageInfo;
   try {
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     await resetMoney();

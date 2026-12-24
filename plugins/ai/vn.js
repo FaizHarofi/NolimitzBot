@@ -86,7 +86,7 @@ async function handle(sock, messageInfo) {
 
     // Loading
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     const bufferOriginal = await getVoiceBuffer(text);

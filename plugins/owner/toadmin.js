@@ -19,7 +19,7 @@ async function handle(sock, messageInfo) {
 
     // Kirim reaksi ⏰ untuk proses
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Ekstrak link dan nomor target

@@ -48,7 +48,7 @@ async function handle(sock, messageInfo) {
     }
 
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     const data = await withTimeout(tiktokDownload(link), 45000, "API TikTok");

@@ -15,7 +15,7 @@ const sendText = (sock, jid, message, text) => sock.sendMessage(jid, { text }, {
 
 const reactLoading = (sock, jid, message) =>
   sock.sendMessage(jid, {
-    react: { text: '⏰', key: message.key },
+    react: { text: '⏳', key: message.key },
   });
 
 const detectType = (url = '') => {

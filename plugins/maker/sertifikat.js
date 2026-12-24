@@ -30,7 +30,7 @@ async function handle(sock, messageInfo) {
       return;
     }
 
-    await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
+    await sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } });
 
     const buffer = await ambilGambarMaker('/api/maker/sertifikat', { name: nama, title: gelar });
 

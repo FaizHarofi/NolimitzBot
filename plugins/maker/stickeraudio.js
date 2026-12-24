@@ -822,7 +822,7 @@ async function handle(sock, messageInfo) {
     `${namaSuara[mode.suara.asal] ?? mode.suara.asal} (${mode.suara.asal})`;
 
   try {
-    await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
+    await sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } });
 
     let audio;
     let stiker;

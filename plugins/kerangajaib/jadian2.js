@@ -39,7 +39,7 @@ async function handle(sock, messageInfo) {
     const nomorPengirim = sender.split('@')[0];
     const nomorTarget = targetJid.split('@')[0];
 
-    await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
+    await sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } });
 
     const persen = Math.floor(Math.random() * 100) + 1;
     const [pp1, pp2] = await Promise.all([

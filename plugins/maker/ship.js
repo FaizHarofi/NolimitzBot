@@ -20,7 +20,7 @@ async function handle(sock, messageInfo) {
       return;
     }
 
-    await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
+    await sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } });
 
     // Tanpa `percent` API menghitung nilai dari nama, jadi pasangan yang sama
     // selalu dapat angka yang sama. Diacak 1-100 supaya tiap .ship berbeda.

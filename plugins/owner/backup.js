@@ -47,7 +47,7 @@ async function handle(sock, messageInfo) {
 
   try {
     await sock.sendMessage(remoteJid, {
-      react: { text: '⏰', key: message.key },
+      react: { text: '⏳', key: message.key },
     });
 
     // Sumber logika backup tunggal: buat file + kirim ke nomor bot & owner

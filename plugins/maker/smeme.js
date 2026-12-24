@@ -65,7 +65,7 @@ async function handle(sock, messageInfo) {
 
     await sock.sendMessage(remoteJid, {
       react: {
-        text: '⏰',
+        text: '⏳',
         key: message.key,
       },
     });

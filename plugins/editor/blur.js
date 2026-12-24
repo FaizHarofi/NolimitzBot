@@ -88,7 +88,7 @@ async function handle(sock, messageInfo) {
 
     // Show "Loading" reaction
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Process the image with blur

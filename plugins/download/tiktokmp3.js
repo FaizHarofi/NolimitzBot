@@ -51,7 +51,7 @@ async function handle(sock, messageInfo) {
     }
 
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // API hanya memberi link video: unduh videonya lalu ambil audionya.

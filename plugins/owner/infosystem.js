@@ -7,7 +7,7 @@ async function handle(sock, messageInfo) {
   try {
     // Kirim reaksi ⏰ untuk menunjukkan sedang memproses
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Ambil spesifikasi server

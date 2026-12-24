@@ -24,7 +24,7 @@ async function handle(sock, messageInfo) {
 
     // Kirim reaksi untuk memberi tahu bahwa data sedang diproses
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     let page;

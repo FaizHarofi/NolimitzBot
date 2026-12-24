@@ -21,7 +21,7 @@ async function handle(sock, messageInfo) {
       return;
     }
 
-    await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
+    await sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } });
 
     // Foto/video milik grup sendiri
     if (mode === 'media') {

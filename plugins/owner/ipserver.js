@@ -43,7 +43,7 @@ async function handle(sock, messageInfo) {
   try {
     // Send a loading reaction
     await sock.sendMessage(remoteJid, {
-      react: { text: "⏰", key: message.key },
+      react: { text: "⏳", key: message.key },
     });
 
     // Fetch IP details
