@@ -24,7 +24,7 @@ import { reportPluginError } from './lib/errorReporter.js';
 import { isOwner, hasOwner, isPremiumUser, updateUser, findUser } from './lib/users.js';
 
 import { reloadPlugins } from './lib/plugins.js';
-import { incrementCommandHit, getCustomEndpoint } from './lib/database.js';
+import { incrementCommandHit, getCustomEndpoint, getSetting } from './lib/database.js';
 import { callCustomEndpoint } from './lib/apiRegistry.js';
 import { logCustom } from './lib/logger.js';
 import { createBoundedMap } from './lib/boundedStore.js';
@@ -314,6 +314,12 @@ async function processMessage(sock, messageInfo) {
       } catch {}
 
       chatTahap(`Plugin ${activeCommand} dijalankan`, messageInfo);
+      if (getSetting('areact', 'off') === 'on') {
+        sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } }).catch(() => {});
+      }
+      if (getSetting('autotyping', 'off') === 'on') {
+        sock.sendPresenceUpdate('composing', remoteJid).catch(() => {});
+      }
       let pluginResult;
       try {
         pluginResult = await plugin.handle(sock, messageInfo);
@@ -328,6 +334,10 @@ async function processMessage(sock, messageInfo) {
           messageInfo,
         });
         return;
+      } finally {
+        if (getSetting('autotyping', 'off') === 'on') {
+          sock.sendPresenceUpdate('paused', remoteJid).catch(() => {});
+        }
       }
       chatSelesai(`Plugin ${activeCommand} selesai`, messageInfo);
 
