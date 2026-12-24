@@ -59,7 +59,7 @@ import {
   getContextInfo,
   extractMedia,
 } from '../../lib/utils.js';
-import { getVoiceBuffer } from '../AI/vn.js';
+import { getVoiceBuffer } from '../ai/vn.js';
 import {
   mediaSa,
   visualDibalasAudio,

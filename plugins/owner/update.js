@@ -6,6 +6,7 @@ import extract from 'extract-zip';
 import fse from 'fs-extra';
 import config from '../../config.js';
 import { getSetting, closeDatabase } from '../../lib/database.js';
+import { syncConfigFromExample } from '../../lib/configSync.js';
 
 const UPDATE_STATE_FILE = '.update_state.json';
 
@@ -365,6 +366,27 @@ export async function applyUpdateIfExists() {
         console.log('[SKIPPED]', item);
       }
     }
+
+    // Sinkronkan kode & bank soal di dalam database/ (tanpa menyentuh bot.db*, additional/, audio/, vault/)
+    for (const sub of ['menu.js', 'temporary_db', 'games', 'quotes']) {
+      const srcSub = path.join(source, 'database', sub);
+      const destSub = path.join(cwd, 'database', sub);
+      if (!fs.existsSync(srcSub)) continue;
+      await fse.remove(destSub).catch(() => {});
+      await forceCopy(srcSub, destSub).catch(() => {});
+    }
+    const srcAssets = path.join(source, 'database', 'assets');
+    const destAssets = path.join(cwd, 'database', 'assets');
+    if (fs.existsSync(srcAssets)) {
+      await fse.ensureDir(destAssets);
+      for (const file of fs.readdirSync(srcAssets)) {
+        await forceCopy(path.join(srcAssets, file), path.join(destAssets, file)).catch(() => {});
+      }
+      const oldTruthDare = path.join(destAssets, 'game truth dare.jpg');
+      if (fs.existsSync(oldTruthDare)) await fse.remove(oldTruthDare).catch(() => {});
+    }
+
+    syncConfigFromExample(path.join(cwd, 'config.js'), path.join(cwd, 'config.js.example'));
 
     if (pendingMeta?.sha) {
       fs.writeFileSync(
