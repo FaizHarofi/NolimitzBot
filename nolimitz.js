@@ -383,7 +383,7 @@ async function processMessage(sock, messageInfo) {
 
     if (config.commandSimilarity && !commandFound) {
       const suggestions = findTopClosestCommands(command, plugins, 3);
-      if (suggestions.length && command != '' && fullText.length < 30 && prefix) {
+      if (suggestions.length && command != '' && command.length < 25 && prefix) {
         saveTypoSuggestions(remoteJid, senderLid, suggestions, content, prefix);
         const listLines = suggestions
           .map((s, idx) => `${idx + 1}. *${prefix}${s.cmd}*`)
