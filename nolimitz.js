@@ -33,7 +33,7 @@ import {
   saveTypoSuggestions,
   consumeTypoSelection,
 } from './lib/typoStore.js';
-import { isDestinationAllowed } from './lib/destination.js';
+import { getDestination, isDestinationAllowed } from './lib/destination.js';
 import { isAccGroup } from './lib/accGroups.js';
 import { devDetect } from './lib/devlog.js';
 import { chatBerhenti, chatSelesai, chatTahap, chatError, jejakAktif } from './lib/trace.js';
@@ -126,11 +126,11 @@ async function processMessage(sock, messageInfo) {
       const lastNotice = destinationNoticeAt.get(remoteJid);
       if (!lastNotice || Date.now() - lastNotice > 60_000) {
         destinationNoticeAt.set(remoteJid, Date.now());
-        logWithTime('SYSTEM', `Destination handle only - ${config.bot_destination} chat`);
+        logWithTime('SYSTEM', `Destination handle only - ${getDestination()} chat`);
       }
       chatBerhenti(
         'Setelan DESTINATION',
-        `bot hanya melayani chat '${config.bot_destination}' (config.js)`,
+        `bot hanya melayani chat '${getDestination()}'`,
         messageInfo,
       );
       return;
