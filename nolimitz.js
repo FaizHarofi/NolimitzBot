@@ -314,16 +314,49 @@ async function processMessage(sock, messageInfo) {
       } catch {}
 
       chatTahap(`Plugin ${activeCommand} dijalankan`, messageInfo);
-      if (getSetting('areact', 'off') === 'on') {
+      let sentWaitReact = getSetting('areact', 'off') === 'on';
+      let sentFinalReact = false;
+      if (sentWaitReact) {
         sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } }).catch(() => {});
       }
       if (getSetting('autotyping', 'off') === 'on') {
         sock.sendPresenceUpdate('composing', remoteJid).catch(() => {});
       }
+
+      const trackedSock = new Proxy(sock, {
+        get(target, prop) {
+          if (prop === 'sendMessage') {
+            return async (jid, contentPayload, opts) => {
+              const reactText = contentPayload?.react?.text;
+              if (reactText) {
+                if (reactText === '⏳') sentWaitReact = true;
+                else sentFinalReact = true;
+              }
+              return await target.sendMessage(jid, contentPayload, opts);
+            };
+          }
+          const val = target[prop];
+          return typeof val === 'function' ? val.bind(target) : val;
+        },
+      });
+      const trackedInfo = messageInfo.m
+        ? { ...messageInfo, m: { ...messageInfo.m, sock: trackedSock } }
+        : messageInfo;
+
       let pluginResult;
       try {
-        pluginResult = await plugin.handle(sock, messageInfo);
+        pluginResult = await plugin.handle(trackedSock, trackedInfo);
+        if (
+          sentWaitReact &&
+          !sentFinalReact &&
+          !['restart', 'update'].includes(activeCommand)
+        ) {
+          sock.sendMessage(remoteJid, { react: { text: '✅', key: message.key } }).catch(() => {});
+        }
       } catch (pluginError) {
+        if (sentWaitReact && !sentFinalReact) {
+          sock.sendMessage(remoteJid, { react: { text: '❌', key: message.key } }).catch(() => {});
+        }
         logCustom('error', pluginError, `ERROR-PLUGIN-${activeCommand}.txt`);
         chatError(`Plugin ${activeCommand}`, pluginError, messageInfo);
         danger(activeCommand, `Error di plugin: ${pluginError?.message || pluginError}`);
