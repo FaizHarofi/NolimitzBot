@@ -40,49 +40,93 @@ function getUserRole(sender) {
    MENU FORMAT
 ========================= */
 
+function formatRuntime(uptimeSec) {
+  const sec = Math.floor(uptimeSec);
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  const parts = [];
+  if (d) parts.push(`${d} hari`);
+  if (h) parts.push(`${h} jam`);
+  if (m) parts.push(`${m} menit`);
+  parts.push(`${s} detik`);
+  return parts.join(' ');
+}
+
+function getTimeString() {
+  const tz = config.timezone || 'Asia/Jakarta';
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: tz,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(new Date());
+}
+
+function countTotalCommands(menuData) {
+  return Object.values(menuData).reduce((sum, list) => sum + (Array.isArray(list) ? list.length : 0), 0);
+}
+
+function buildMenuHeader(pushName, roleUser, date, menuData) {
+  const botName = getSetting('bot_name', config.bot_name || config.owner_name || 'Nolimitz');
+  const ownerName = config.owner_name || 'Owner';
+  const totalCmd = countTotalCommands(menuData);
+  const runtime = formatRuntime(process.uptime());
+  const jam = getTimeString();
+
+  return `Hello *${pushName || 'User'}* 👋
+• *Bot Name :* ${botName}
+• *Owner :* ${ownerName}
+• *Status :* ${roleUser}
+• *Tanggal :* ${date}
+• *Jam :* ${jam}
+• *Runtime :* ${runtime}
+• *Total Fitur :* ${totalCmd} Command`;
+}
+
 function formatMenu(title, items) {
   const badges = getMenuBadges();
   const formattedItems = items.map((item) => {
     if (typeof item === 'string') {
       const badge = badges[item] || '';
-      return `┣⌬ ${item}${badge}`;
+      return `┆ダ ${item}${badge}`;
     }
 
     if (typeof item === 'object' && item.command && item.description) {
       const badge = badges[item.command] || '';
-      return `┣⌬ ${item.command}${badge} ${item.description}`;
+      return `┆ダ ${item.command}${badge} ${item.description}`;
     }
 
-    return '┣⌬ [Invalid item]';
+    return '┆ダ [Invalid item]';
   });
 
-  return `┏━『 *${title.toUpperCase()}* 』
-┃
+  return `╭––「 *${title.toUpperCase()}* 」
 ${formattedItems.join('\n')}
-┗━━━━━━━◧`;
+╰──────────────༓`;
 }
 
-function buildMainMenu(menuData) {
-  return `
-┏━『 *MENU UTAMA* 』
-┃
-${Object.keys(menuData)
-  .map((key) => `┣⌬ ${key}`)
-  .join('\n')}
-┗━━━━━━━◧
+function buildMainMenu(pushName, roleUser, date, menuData) {
+  const header = buildMenuHeader(pushName, roleUser, date, menuData);
+  const categories = Object.keys(menuData)
+    .map((key) => `┆ダ ${key}`)
+    .join('\n');
+
+  return `${header}
+
+╭––「 *MENU UTAMA* 」
+${categories}
+╰──────────────༓
 
 _Ketik nama kategori untuk melihat isinya._
 _Contoh: *.menu ai* atau *.allmenu* untuk menampilkan semua menu_`;
 }
 
 function buildAllMenu(pushName, roleUser, date, menuData) {
-  return `
-╭─────────────
-│ ᴺᵃᵐᵉ  : *${pushName || 'Unknown'}*
-│ ˢᵗᵃᵗᵘˢ : *${roleUser}*
-│ ᴰᵃᵗᵉ   : *${date}*
-├────
-╰──────────────
+  const header = buildMenuHeader(pushName, roleUser, date, menuData);
+
+  return `${header}
 
 ${readMore()}
 
@@ -210,7 +254,7 @@ async function handle(sock, messageInfo) {
     /* =========================
      MENU UTAMA
   ========================= */
-    const response = buildMainMenu(menuData);
+    const response = buildMainMenu(pushName, roleUser, date, menuData);
 
     if (typeMenu === 'v3') {
       const buffer = await readFileAsBuffer(MENU_MEDIA_FILE);
