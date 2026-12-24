@@ -1,30 +1,11 @@
-/*
-⚠️ PERINGATAN:
-Script ini **TIDAK BOLEH DIPERJUALBELIKAN** dalam bentuk apa pun!
-
-╔══════════════════════════════════════════════╗
-║                🛠️ INFORMASI SCRIPT           ║
-╠══════════════════════════════════════════════╣
-║ 📦 Version   : 5.5.2
-║ 👨‍💻 Developer  : Azhari Creative              ║
-║ 🌐 Website    : https://autoresbot.com       ║
-║ 💻 GitHub  : github.com/autoresbot/resbot-md ║
-╚══════════════════════════════════════════════╝
-
-📌 Script ini Open Source dan gratis.
-*/
-// ─── Setelan jaringan (IPv4 dulu, Happy Eyeballs 2 detik) ───
-// HARUS import pertama: dievaluasi sebelum modul lain sempat membuka koneksi.
 import fs from 'fs';
 import './lib/netBootstrap.js';
 
-// ─── Import modul internal via path relatif ───────────
 import './lib/version.js';
 import { checkAndInstallModules, clearDirectory, warning } from './lib/utils.js';
 
 console.log(`[✔] Start App ...`);
 
-// ─── Cek versi Node ───────────────────────────────
 const [major] = process.versions.node.split('.').map(Number);
 
 if (major < 20) {
@@ -33,37 +14,23 @@ if (major < 20) {
     `ℹ️ Jika kamu menjalankan script ini melalui panel, buka menu *Startup*, lalu ubah *Docker Image* ke versi Node.js 20`,
   );
 
-  // Tunggu 1 menit lalu exit
   setTimeout(() => process.exit(1), 60_000);
 } else {
   if (!fs.existsSync('./config.js') && fs.existsSync('./config.js.example')) {
     fs.copyFileSync('./config.js.example', './config.js');
     console.log('[✔] config.js dibuat otomatis dari config.js.example');
   }
+  const { syncConfigFromExample } = await import('./lib/configSync.js');
+  syncConfigFromExample('./config.js', './config.js.example');
   const config = (await import('./config.js')).default;
-  process.env.TZ = config.timezone || 'Asia/Jakarta'; // Timezone utama
+  process.env.TZ = config.timezone || 'Asia/Jakarta';
 
   const BOT_NUMBER = config.phone_number_bot || '';
 
-  // ─── Fungsi report crash ─────────────────────────
   async function reportCrash(status) {
-    // Laporan crash bisa diaktifkan nanti
-    // const axios = (await import('axios')).default;
-    // const reportUrl = `https://example.com/api/${BOT_NUMBER}/status?status=${encodeURIComponent(status)}`;
-    // try {
-    //   await axios.get(reportUrl);
-    //   console.log('✅ Laporan crash berhasil dikirim.');
-    // } catch (err) {
-    //   console.error('❌ Gagal kirim laporan crash:', err.message);
-    // }
+
   }
 
-  // ─── Error Handler ───────────────────────────────
-  // FIX: error logger global - simpan crash global ke logs/error.log
-  // Didaftarkan SEBELUM start_app(): proses startup (koneksi WhatsApp, load
-  // plugin, migrasi database) juga bisa melempar unhandledRejection /
-  // uncaughtException, dan sebelumnya error di tahap itu hilang tanpa jejak
-  // karena handler baru dipasang setelah start_app() selesai.
   const { logError } = await import('./lib/errorLogger.js');
 
   process.on('uncaughtException', (err) => {
@@ -85,23 +52,18 @@ if (major < 20) {
     import('./lib/diskGuard.js').then(({ tanganiErrorDisk }) => tanganiErrorDisk(err)).catch(() => {});
   });
 
-  // ─── Start App ───────────────────────────────────
   try {
     clearDirectory('./tmp');
 
-    // Folder sementara dialihkan dari /tmp panel yang sempit (lihat lib/diskGuard.js)
     const { mulaiPenjagaDisk } = await import('./lib/diskGuard.js');
     mulaiPenjagaDisk();
 
-    // Pengawas masa aktif jadibot: stop otomatis saat durasi (.jadibot <nomor>
-    // <hari>) habis.
     const { mulaiPengawasJadibot } = await import('./lib/jadibotGuard.js');
     mulaiPengawasJadibot();
 
-    // Jalankan setiap 3 jam (3 jam = 10800000 ms)
     setInterval(
       () => {
-        // Pembersihan tmp berkala tetap jalan tanpa log (dulu mengganggu konsol).
+
         clearDirectory('./tmp');
       },
       3 * 60 * 60 * 1000,
@@ -118,8 +80,6 @@ if (major < 20) {
       'extract-zip',
     ]);
 
-    // Module dashboard dicek terpisah: kalau gagal diinstal, bot tetap jalan
-    // (dashboard saja yang dilewati).
     try {
       await checkAndInstallModules(['express@^5.1.0']);
     } catch (error) {
@@ -127,14 +87,13 @@ if (major < 20) {
     }
 
     try {
-      const { applyUpdateIfExists } = await import('./plugins/OWNER/update.js');
+      const { applyUpdateIfExists } = await import('./plugins/owner/update.js');
 
       await applyUpdateIfExists();
     } catch (error) {
       console.log('Error Apply Update');
     }
 
-    // Inisialisasi SQLite dan jalankan migrasi jika diperlukan
     const { initDatabase } = await import('./lib/database.js');
     initDatabase();
     console.log('[✔] SQLite database ready.');
@@ -142,8 +101,6 @@ if (major < 20) {
     const { start_app } = await import('./lib/startup.js');
     await start_app();
 
-    // Dashboard web dijalankan paling akhir (menunggu bot terhubung) dan
-    // terpisah dari bot: kegagalan apa pun di sini tidak menghentikan bot.
     import('./dashboard/index.js')
       .then(({ startDashboard }) => startDashboard())
       .catch((err) => warning('Dashboard', `Tidak dijalankan: ${err.message}`));
@@ -154,14 +111,13 @@ if (major < 20) {
     process.exit(1);
   }
 
-  // ─── Graceful Shutdown: pastikan database di-close saat restart/stop ───
   const gracefulShutdown = async (signal) => {
     console.log(`[⚠] ${signal} received. Closing database...`);
     try {
       const { closeDatabase } = await import('./lib/database.js');
       closeDatabase();
     } catch (e) {
-      // ignore
+
     }
     process.exit(0);
   };

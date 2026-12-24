@@ -4,7 +4,7 @@ import { isOwner } from "../lib/users.js";
 import axios from "axios";
 
 const version = global.version;
-const serverUrl = `https://api.autoresbot.com/api/updates/resbot?version=${version}`; // Ganti dengan URL server Anda
+const serverUrl = `https://api.autoresbot.com/api/updates/resbot?version=${version}`;
 
 async function checkUpdate() {
   try {
@@ -31,7 +31,7 @@ async function process(sock, messageInfo) {
   const result = await checkUpdate();
 
   if (!result) {
-    // jika api bermasalah
+
     respondedSenders.add("notif_update");
     return true;
   }
@@ -48,10 +48,9 @@ async function process(sock, messageInfo) {
 atau ketik *.updateforce* untuk memperbarui semua yang tersedia`;
 
   try {
-    // Kirim pesan balasan ke pengirim
+
     await sock.sendMessage(remoteJid, { text: response }, { quoted: message });
 
-    // Tandai pengirim sebagai sudah diberi respons
     respondedSenders.add("notif_update");
     return false;
   } catch (error) {

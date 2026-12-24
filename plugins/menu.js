@@ -10,10 +10,7 @@ import { reply, style, getCurrentDate, readMore } from '../lib/utils.js';
 
 import { isOwner, isPremiumUser } from '../lib/users.js';
 
-import fs from 'fs/promises';
-import path from 'path';
-
-import { prepareWAMessageMedia, generateWAMessageFromContent } from 'baileys';
+import { prepareWAMessageMedia, generateWAMessageFromContent, jidNormalizedUser } from 'baileys';
 
 /* =========================
    CONFIG
@@ -21,19 +18,7 @@ import { prepareWAMessageMedia, generateWAMessageFromContent } from 'baileys';
 
 const GROUP_LINK = 'https://www.whatsapp.com/channel/0029VaDSRuf05MUekJbazP1D';
 
-const ENABLE_MENU_AUDIO = true;
-
 const MENU_MEDIA_FILE = '@assets/allmenu.jpg';
-
-const AUDIO_PATH = path.join(process.cwd(), 'database', 'audio');
-
-const AUDIO_FILES = {
-  pagi: 'pagi.opus',
-  siang: 'siang.opus',
-  sore: 'sore.opus',
-  petang: 'petang.opus',
-  malam: 'malam.opus',
-};
 
 /* =========================
    USER ROLE
@@ -49,46 +34,6 @@ function getUserRole(sender) {
   }
 
   return 'User';
-}
-
-/* =========================
-   GREETING AUDIO
-========================= */
-
-function getGreetingFile() {
-  const now = new Date();
-
-  const wibHours = (now.getUTCHours() + 7) % 24;
-
-  if (wibHours >= 5 && wibHours <= 10) {
-    return AUDIO_FILES.pagi;
-  }
-
-  if (wibHours >= 11 && wibHours < 15) {
-    return AUDIO_FILES.siang;
-  }
-
-  if (wibHours >= 15 && wibHours <= 18) {
-    return AUDIO_FILES.sore;
-  }
-
-  if (wibHours > 18 && wibHours <= 19) {
-    return AUDIO_FILES.petang;
-  }
-
-  return AUDIO_FILES.malam;
-}
-
-async function getGreetingAudio() {
-  try {
-    const file = getGreetingFile();
-
-    return await fs.readFile(path.join(AUDIO_PATH, file));
-  } catch (err) {
-    console.error('Error reading audio:', err);
-
-    return null;
-  }
 }
 
 /* =========================
@@ -147,34 +92,6 @@ ${Object.keys(menuData)
 }
 
 /* =========================
-   SEND AUDIO
-========================= */
-
-async function sendMenuAudio(sock, jid, quoted) {
-  if (!ENABLE_MENU_AUDIO) {
-    return;
-  }
-
-  const audio = await getGreetingAudio();
-
-  if (!audio) {
-    return;
-  }
-
-  await sock.sendMessage(
-    jid,
-    {
-      audio,
-      mimetype: 'audio/mp4',
-      ptt: true,
-    },
-    {
-      quoted,
-    },
-  );
-}
-
-/* =========================
    SEND INTERACTIVE MENU
 ========================= */
 
@@ -221,7 +138,7 @@ async function sendInteractiveMenu(sock, jid, quoted, pushName, text, imageBuffe
 
     const msg = generateWAMessageFromContent(jid, content, {
       quoted,
-      userJid: sock.user?.id,
+      userJid: sock.user?.id ? jidNormalizedUser(sock.user.id) : undefined,
     });
     await sock.relayMessage(jid, msg.message, { messageId: msg.key.id });
     return msg;
@@ -256,7 +173,8 @@ async function handle(sock, messageInfo) {
   const category = (content || '').toLowerCase();
 
   const menuData = await loadMenuOnce();
-  const typeMenu = getSetting('typemenu', config.typemenu || 'default');
+  const rawTypeMenu = getSetting('typemenu', config.typemenu || 'v1');
+  const typeMenu = ['v1', 'v2', 'v3'].includes(rawTypeMenu) ? rawTypeMenu : 'v1';
 
   let result;
 
@@ -279,9 +197,12 @@ async function handle(sock, messageInfo) {
       result = await sendInteractiveMenu(sock, remoteJid, message, pushName, style(response), buffer);
     } else if (typeMenu === 'v2') {
       const buffer = await readFileAsBuffer(MENU_MEDIA_FILE);
-      result = await sock.sendMessage(remoteJid, { image: buffer, caption: style(response) }, { quoted: message });
+      result = buffer
+        ? await sock.sendMessage(remoteJid, { image: buffer, caption: style(response) }, { quoted: message })
+        : await sock.sendMessage(remoteJid, { text: style(response) }, { quoted: message });
     } else {
-      result = await reply(m, style(response));
+      // v1: teks polosan
+      result = await sock.sendMessage(remoteJid, { text: style(response) }, { quoted: message });
     }
   } else if (command === 'allmenu') {
     const response = buildAllMenu(pushName, roleUser, date, menuData);
@@ -294,7 +215,8 @@ ${GROUP_LINK}
 `;
 
     if (typeMenu === 'v1') {
-      result = await reply(m, caption.trim());
+      // v1: teks polosan
+      result = await sock.sendMessage(remoteJid, { text: caption.trim() }, { quoted: message });
     } else if (typeMenu === 'v3') {
       const buffer = await readFileAsBuffer(MENU_MEDIA_FILE);
       result = await sendInteractiveMenu(sock, remoteJid, message, pushName, caption.trim(), buffer);
@@ -320,14 +242,6 @@ ${GROUP_LINK}
         quoted: message,
       });
     }
-  }
-
-  /* =========================
-     SEND AUDIO
-  ========================= */
-
-  if (command === 'allmenu' || (command === 'menu' && !category)) {
-    await sendMenuAudio(sock, remoteJid, result);
   }
 }
 

@@ -15,7 +15,6 @@ import { sendImageAsSticker } from '../lib/exif.js';
 import chalk from 'chalk';
 import { createBoundedMap } from '../lib/boundedStore.js';
 
-// Rate limit per grup dengan batas & TTL (sebelumnya object yang terus tumbuh).
 const lastMessageTime = createBoundedMap({ max: 5000, ttl: 60 * 60 * 1000 });
 
 async function process(sock, messageInfo) {
@@ -36,7 +35,6 @@ async function process(sock, messageInfo) {
 
     if (searchResult.length === 0) return;
 
-    // RATE LIMIT
     const now = Date.now();
     const lastTime = lastMessageTime.get(remoteJid);
     if (lastTime && now - lastTime < config.rate_limit) {
@@ -121,7 +119,6 @@ async function process(sock, messageInfo) {
         }
         logTracking(`List Handler - ${sender}`);
 
-        // await sendMediaMessage(sock, remoteJid, buffer, text, message);
       } else {
         console.error(`Media not found or failed to read: ${media}`);
       }

@@ -10,14 +10,13 @@ import { createBoundedMap } from "../lib/boundedStore.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Rate limit per chat dengan batas & TTL (sebelumnya object yang terus tumbuh).
 const lastMessageTime = createBoundedMap({ max: 5000, ttl: 60 * 60 * 1000 });
 
 async function process(sock, messageInfo) {
   const { remoteJid, message, fullText } = messageInfo;
 
   try {
-    const keyword = fullText.trim(); // Menghapus spasi di awal/akhir
+    const keyword = fullText.trim();
     if (!keyword) return;
     let currentList = await getDataByGroupId("owner");
     if (!currentList) return;
@@ -29,7 +28,6 @@ async function process(sock, messageInfo) {
     if (searchResult.length === 0) return;
     const { text, media } = currentList.list[searchResult[0]].content;
 
-    // RATE LIMIT
     const now = Date.now();
     const lastTime = lastMessageTime.get(remoteJid);
     if (lastTime && now - lastTime < config.rate_limit) {
@@ -41,7 +39,7 @@ async function process(sock, messageInfo) {
     if (media) {
       const buffer = await getMediaBuffer(media);
       if (buffer) {
-        // ambil ekstensi file (tanpa titik)
+
         const ext = media.split(".").pop().toLowerCase();
         let typeMedia = "";
 
@@ -56,8 +54,6 @@ async function process(sock, messageInfo) {
         } else {
           typeMedia = "unknown";
         }
-
-        //console.log(`Detected typeMedia: ${typeMedia}`);
 
         await sendMediaMessage(
           sock,
@@ -99,7 +95,7 @@ async function sendMediaMessage(
   quoted,
   typeMedia
 ) {
-  // typeMedia: sticker, audio, image, video
+
   try {
     if (typeMedia === "image") {
       await sock.sendMessage(remoteJid, { image: buffer, caption }, { quoted });
@@ -111,7 +107,7 @@ async function sendMediaMessage(
         {
           audio: buffer,
           fileName: "addrespon.mp3",
-          mimetype: "audio/mp4", // opsional, bisa pakai 'audio/mpeg' juga
+          mimetype: "audio/mp4",
         },
         { quoted }
       );

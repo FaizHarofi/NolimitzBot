@@ -1,21 +1,3 @@
-/*
-⚠️ PERINGATAN:
-Script ini **TIDAK BOLEH DIPERJUALBELIKAN** dalam bentuk apa pun!
-
-╔══════════════════════════════════════════════╗
-║                🛠️ INFORMASI SCRIPT           ║
-╠══════════════════════════════════════════════╣
-║ 📦 Version   : 5.5.2
-║ 👨‍💻 Developer  : Azhari Creative              ║
-║ 🌐 Website    : https://autoresbot.com       ║
-║ 💻 GitHub  : github.com/autoresbot/resbot-md ║
-╚══════════════════════════════════════════════╝
-
-📌 Mulai 11 April 2025,
-Script **Autoresbot** resmi menjadi **Open Source** dan dapat digunakan secara gratis:
-🔗 https://autoresbot.com
-*/
-
 import config from './config.js';
 
 const mess = {
@@ -32,8 +14,8 @@ const mess = {
     limit:
       '⚠️ _Limit kamu sudah habis_ \n\n_Ketik *.claim* untuk mendapatkan limit_ _Atau 💎 Berlangganan Member Premium agar limitmu tanpa batas_',
     success: '✅ _Success Kak_',
-    isBlocked: '⚠️ _Kamu sedang di block dari penggunaan bot ini_', // kalau block seluruhnya
-    isBaned: '⚠️ _Kamu sedang di ban pada grub ini_', // kalau ban hanya grub itu saja
+    isBlocked: '⚠️ _Kamu sedang di block dari penggunaan bot ini_',
+    isBaned: '⚠️ _Kamu sedang di ban pada grub ini_',
     fiturBlocked: '⚠️ _Fitur sedang di ban di grub ini_',
   },
   action: {
@@ -45,7 +27,7 @@ const mess = {
     resetgc: '_Link Grub sudah di reset_',
   },
   handler: {
-    // kosongkan jika tidak menggunakan notif = ''
+
     badword_warning:
       '⚠️ _*BADWORD TERDETEKSI*_ (@detectword)\n\n@sender _telah diperingati_ (@warning/@totalwarning)',
     badword_block:
@@ -78,7 +60,6 @@ const mess = {
   },
 };
 
-// Variable
 global.group = {};
 global.group.variable = `
 ☍ @name

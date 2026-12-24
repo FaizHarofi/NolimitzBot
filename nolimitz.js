@@ -1,22 +1,3 @@
-/*
-⚠️ PERINGATAN:
-Script ini **TIDAK BOLEH DIPERJUALBELIKAN** dalam bentuk apa pun!
-
-╔══════════════════════════════════════════════╗
-║                🛠️ INFORMASI SCRIPT           ║
-╠══════════════════════════════════════════════╣
-║ 📦 Version   : 5.5.2
-║ 👨‍💻 Developer  : Azhari Creative              ║
-║ 🌐 Website    : https://autoresbot.com       ║
-║ 💻 GitHub  : github.com/autoresbot/resbot-md ║
-╚══════════════════════════════════════════════╝
-
-📌 Mulai 11 April 2025,
-Script **Autoresbot** resmi menjadi **Open Source** dan dapat digunakan secara gratis:
-🔗 https://autoresbot.com
-*/
-
-// Import ESM
 import chokidar from 'chokidar';
 import config from './config.js';
 const mode = config.mode;
@@ -36,9 +17,9 @@ import {
   log,
   danger,
   success,
-  findClosestCommand,
   logTracking,
 } from './lib/utils.js';
+import { reportPluginError } from './lib/errorReporter.js';
 
 import { isOwner, hasOwner, isPremiumUser, updateUser, findUser } from './lib/users.js';
 
@@ -47,39 +28,26 @@ import { incrementCommandHit, getCustomEndpoint } from './lib/database.js';
 import { callCustomEndpoint } from './lib/apiRegistry.js';
 import { logCustom } from './lib/logger.js';
 import { createBoundedMap } from './lib/boundedStore.js';
+import {
+  findTopClosestCommands,
+  saveTypoSuggestions,
+  consumeTypoSelection,
+} from './lib/typoStore.js';
 import { isDestinationAllowed } from './lib/destination.js';
 import { isAccGroup } from './lib/accGroups.js';
 import { devDetect } from './lib/devlog.js';
 import { chatBerhenti, chatSelesai, chatTahap, chatError, jejakAktif } from './lib/trace.js';
 import { pecahRantai, jalankanRantai } from './lib/rantaiCommand.js';
 
-// Variabel global
-// Rate limiter memakai penyimpanan berbatas (TTL + jumlah maksimum). Versi lama
-// memakai object biasa yang tidak pernah dibersihkan, sehingga setiap remoteJid
-// baru menambah entri permanen selama bot hidup (memory leak).
 const lastMessageTime = createBoundedMap({ max: 5000, ttl: 60 * 60 * 1000 });
 const lastSent_participantUpdate = createBoundedMap({ max: 5000, ttl: 60 * 60 * 1000 });
-// Throttle log "Destination handle only" agar tidak membanjiri console.
+
 const destinationNoticeAt = createBoundedMap({ max: 5000, ttl: 60 * 60 * 1000 });
 
-/** Penanda log 'sesi belum siap' supaya console tidak dibanjiri. */
 const sessionNoticeAt = createBoundedMap({ max: 5000, ttl: 60 * 60 * 1000 });
 const pluginsPath = path.join(process.cwd(), 'plugins');
 let plugins = [];
 
-// Kesiapan handler & plugin — dimuat MALAS (lazy), sekali saja.
-//
-// Dulu keduanya dimuat saat modul ini di-import, yaitu saat startup, sebelum
-// ada sesi yang terhubung. Ratusan plugin ikut di-import walau bot masih
-// menunggu pairing / scan QR (atau sesinya logout dan tidak pernah tersambung),
-// dan log "Load All ..." bercampur dengan kode pairing di console.
-// Tanpa sesi yang terbuka tidak ada pesan yang bisa masuk, jadi pemuatan cukup
-// dilakukan saat koneksi pertama 'open' (lihat lib/connection.js).
-//
-// processMessage tetap meng-await ensureReady() sebagai pengaman: pesan yang
-// masuk pada detik-detik awal menunggu sampai handler pengaman (antilink, ban,
-// badword, sewa) dan plugin selesai dimuat. Setelah selesai, await pada promise
-// yang sudah resolved praktis tanpa biaya.
 let readyPromise = null;
 let pluginsLoaded = false;
 
@@ -106,17 +74,15 @@ function ensureReady() {
   return readyPromise;
 }
 
-// Hot reload hanya di development
 if (mode === 'development') {
   const watcher = chokidar.watch(pluginsPath, {
     persistent: true,
     ignoreInitial: true,
-    ignored: /(^|[\/\\])\../, // Abaikan file tersembunyi
+    ignored: /(^|[\/\\])\../,
   });
 
   watcher.on('change', (filePath) => {
-    // Plugin belum pernah dimuat (belum ada sesi terhubung): perubahan file
-    // otomatis ikut terbaca saat pemuatan pertama nanti.
+
     if (filePath.endsWith('.js') && pluginsLoaded) {
       logWithTime('System', `File changed: ${filePath}`);
 
@@ -135,7 +101,6 @@ if (mode === 'development') {
   logWithTime('System', 'Hot reload disabled in production mode.');
 }
 
-// Fungsi utama untuk memproses pesan
 async function processMessage(sock, messageInfo) {
   const { remoteJid, isGroup, message, sender, senderLid, pushName, fullText, prefix, command } =
     messageInfo;
@@ -143,13 +108,6 @@ async function processMessage(sock, messageInfo) {
   const isPremiumUsers = isPremiumUser(senderLid) || isPremiumUser(sender);
   const isOwnerUsers = isOwner(senderLid) || isOwner(sender);
 
-  // ─── Deteksi DEV MODE (hanya log, TIDAK menindak) ──────────────────────
-  // Di mode development, laporkan ke console kalau serialize MENGENALI pesan
-  // terusan / tag status, WALAUPUN grup belum di-.acc (jadi fitur "on" seperti
-  // antiforward / antitagsw tidak akan benar-benar dijalankan). Dipasang SEBELUM
-  // semua gerbang (.acc, destination, sesi) supaya tetap tampil untuk grup yang
-  // belum diaktifkan. Kalau log ini tidak muncul padahal pesannya forwarded /
-  // tag status, berarti serializeMessage.js perlu diperbaiki.
   if (String(config.mode).toLowerCase() === 'development' && !isAccGroup(remoteJid)) {
     const { isForwarded, isTagSw, isTagSwGc, type } = messageInfo;
     if (isForwarded && isGroup) devDetect('antiforward', { remoteJid, sender, isGroup });
@@ -160,26 +118,11 @@ async function processMessage(sock, messageInfo) {
   }
 
   try {
-    // ─── Handle Destination ──────────────────────────────────────────────
-    // WAJIB dicek paling awal, sebelum handler.preProcess().
-    //
-    // Sebelumnya pengecekan ini berada jauh di bawah — setelah preProcess —
-    // sehingga hanya melindungi pencarian command. Seluruh handler di folder
-    // `handle/` sudah terlanjur berjalan lebih dulu, membuat setelan 'private'
-    // tidak benar-benar mematikan bot di grup: list & respon tetap dibalas,
-    // antilink tetap menghapus/kick, autoai/autosimi/autorusuh tetap menjawab,
-    // game tetap dijawab, dan notifikasi sewa tetap terkirim.
-    // ─── Mode setup (instalasi baru) ─────────────────────────────────────
-    // Selama DATA_OWNER masih kosong, .id boleh dipakai SIAPA PUN di mana pun
-    // supaya pemilik bot bisa mengambil LID-nya sendiri untuk diisikan ke
-    // DATA_OWNER. Tanpa ini instalasi baru buntu: bot diam di grup yang belum
-    // di-.acc, dan chat pribadi pun bisa tertutup oleh setelan DESTINATION.
-    // Begitu owner terisi, pengecualian ini mati dengan sendirinya.
+
     const modeSetup = command === 'id' && !hasOwner();
 
     if (!isDestinationAllowed(isGroup) && !isOwnerUsers && !modeSetup) {
-      // Log dibatasi agar grup yang ramai tidak membanjiri console: cukup
-      // sekali per chat per menit, karena isinya selalu sama.
+
       const lastNotice = destinationNoticeAt.get(remoteJid);
       if (!lastNotice || Date.now() - lastNotice > 60_000) {
         destinationNoticeAt.set(remoteJid, Date.now());
@@ -193,22 +136,12 @@ async function processMessage(sock, messageInfo) {
       return;
     }
 
-    // ─── Sistem .acc ─────────────────────────────────────────────────────
-    // Bot diam total di grup yang belum diaktifkan owner (.acc): tidak ada
-    // handler (antilink, list, game, autoai, dll) maupun plugin yang jalan.
-    // Owner tetap dilayani supaya bisa mengetik .acc di grup tersebut.
     if (isGroup && !isOwnerUsers && !isAccGroup(remoteJid) && !modeSetup) {
-      // Alasannya dicatat lewat jejak chat (hanya muncul di mode development,
-      // supaya console mode production tetap rapi).
+
       chatBerhenti('Sistem .acc', 'grup ini belum diaktifkan owner (ketik .acc di grup)', messageInfo);
       return;
     }
 
-    // Sesi yang sedang putus/reconnect TIDAK bisa mengirim apa pun: zapo
-    // melempar "sendMessage requires registered meJid" begitu ada balasan
-    // dikirim. Pesan yang terlanjur masuk sebelum putus akan menabrak error itu
-    // di tengah plugin — termasuk saat plugin mencoba mengirim pesan errornya
-    // sendiri, sehingga di console cuma terlihat "Kesalahan di processMessage".
     if (typeof sock.sessionReady === 'function' && !sock.sessionReady()) {
       const lastNotice = sessionNoticeAt.get(remoteJid);
       if (!lastNotice || Date.now() - lastNotice > 60_000) {
@@ -219,11 +152,8 @@ async function processMessage(sock, messageInfo) {
       return;
     }
 
-    // Pastikan handler & plugin selesai dimuat sebelum pesan diproses.
     await ensureReady();
 
-    // Nama handler yang menghentikan dicatat di lib/handler.js lalu dibaca di
-    // sini, supaya baris [CHAT BERHENTI] menyebut fitur yang tepat.
     const shouldContinue = await handler.preProcess(sock, messageInfo);
     if (!shouldContinue) {
       chatBerhenti(
@@ -231,18 +161,15 @@ async function processMessage(sock, messageInfo) {
         'fitur ini sengaja menghentikan pemrosesan pesan',
         messageInfo,
       );
-      return; // Jika handler.js memutuskan untuk berhenti
+      return;
     }
 
-    // Rate limiter
     let truncatedContent = fullText.length > 10 ? fullText.slice(0, 10) + '...' : fullText;
 
     const currentTime = Date.now();
     const lastTime = lastMessageTime.get(remoteJid);
     if (lastTime && currentTime - lastTime < config.rate_limit && prefix && !isOwnerUsers) {
-      // Di production tetap sependek versi lama. Rinciannya (jendela rate limit
-      // ini dipakai BERSAMA satu grup) hanya ditambahkan di mode development,
-      // karena di sanalah log dipakai untuk melacak "kenapa bot tidak respon".
+
       danger(
         pushName,
         jejakAktif()
@@ -261,7 +188,7 @@ async function processMessage(sock, messageInfo) {
     }
 
     if (truncatedContent.trim() && prefix) {
-      // Pastikan tidak kosong
+
       const logMessage =
         config.mode === 'production'
           ? () => log(pushName, truncatedContent)
@@ -271,24 +198,13 @@ async function processMessage(sock, messageInfo) {
     }
 
     if (!pushName || pushName.trim() === '') {
-      logWithTime('DOUBLE CHAT', `${sender.split('@')[0]} - (No Name) - ${truncatedContent}`); // JOKOWI
-      //console.log(inspect(messageInfo, { depth: 2, colors: false, compact: false }));
+      logWithTime('DOUBLE CHAT', `${sender.split('@')[0]} - (No Name) - ${truncatedContent}`);
+
     }
 
-    /**
-     * Pengecekan izin & limit untuk SATU plugin.
-     *
-     * Dulu blok ini tertanam di dalam loop plugin di bawah. Dipisah supaya
-     * rantai command (`.removebg + sticker`) bisa memanggilnya ULANG untuk
-     * setiap langkah - kalau tidak, merantai dua fitur berbayar cuma memotong
-     * satu limit.
-     *
-     * @returns {Promise<boolean>} false = pesan penolakan sudah dikirim
-     */
     async function cekIzin(plugin, infoPlugin) {
       const cmd = infoPlugin.command;
 
-      // Cek apakah perintah ini hanya untuk pengguna premium
       if (plugin.OnlyPremium && !isPremiumUsers && !isOwnerUsers) {
         logTracking(`Handler - Bukan premium (${cmd})`);
         chatBerhenti(`Plugin ${cmd}`, 'khusus user premium', infoPlugin);
@@ -296,7 +212,6 @@ async function processMessage(sock, messageInfo) {
         return false;
       }
 
-      // Cek apakah perintah ini hanya untuk owner
       if (plugin.OnlyOwner && !isOwnerUsers) {
         logTracking(`Handler - Bukan Owner (${cmd})`);
         chatBerhenti(`Plugin ${cmd}`, 'khusus owner', infoPlugin);
@@ -304,19 +219,13 @@ async function processMessage(sock, messageInfo) {
         return false;
       }
 
-      //  fitur baru disini
-      // OnlyAdmin: false, // default false
-      // OnlyGroup: false, // default false
-      // OnlyPrivate: false // default false
-
       let isGrubPremium = false;
       const settingGroups = await findGroup(remoteJid);
       if (settingGroups?.fitur?.premium && new Date(settingGroups.fitur.premium) > new Date()) {
-        // Premium masih aktif
+
         isGrubPremium = true;
       }
 
-      // Cek apakah perintah ini menggunakan limit
       if (!isPremiumUsers && !isOwnerUsers && plugin.limitDeduction && !isGrubPremium) {
         try {
           const dataUsers = await findUser(senderLid, 'Debug 1');
@@ -335,7 +244,6 @@ async function processMessage(sock, messageInfo) {
             return false;
           }
 
-          // Kurangi limit pengguna jika masih cukup
           await updateUser(senderLid, {
             limit: userData.limit - plugin.limitDeduction,
           });
@@ -347,11 +255,6 @@ async function processMessage(sock, messageInfo) {
       return true;
     }
 
-    // ─── Rantai command ──────────────────────────────────────────────────
-    // `.removebg + sticker` = jalankan beberapa command berurutan, hasil
-    // langkah sebelumnya jadi media masukan langkah berikutnya. Dicek SEBELUM
-    // pencarian plugin biasa, karena `command` di sini masih 'removebg' dan
-    // akan salah jalan kalau diproses sebagai command tunggal.
     const rantai = pecahRantai(messageInfo, plugins);
 
     if (rantai?.galat) {
@@ -367,18 +270,28 @@ async function processMessage(sock, messageInfo) {
       return;
     }
 
+    const pickedTypo =
+      !prefix && /^[123]$/.test(String(fullText || '').trim())
+        ? consumeTypoSelection(remoteJid, senderLid, fullText)
+        : null;
+
+    if (pickedTypo) {
+      messageInfo.command = pickedTypo.command;
+      messageInfo.content = pickedTypo.content;
+      messageInfo.prefix = pickedTypo.prefix;
+    }
+
+    const activeCommand = pickedTypo ? pickedTypo.command : command;
+    const activePrefix = pickedTypo ? pickedTypo.prefix : prefix;
+
     let commandFound = false;
 
-    // Iterasi melalui semua plugin untuk menemukan perintah yang sesuai
     for (const plugin of plugins) {
-      // Plugin yang cacat (tanpa Commands / bukan array) sebelumnya membuat
-      // `plugin.Commands.includes` melempar TypeError. Karena loop ini berada
-      // di dalam satu try/catch besar, SATU plugin rusak akan menghentikan
-      // pemrosesan SEMUA pesan — bukan hanya command miliknya sendiri.
-      if (!Array.isArray(plugin?.Commands) || !plugin.Commands.includes(command)) continue;
+
+      if (!Array.isArray(plugin?.Commands) || !plugin.Commands.includes(activeCommand)) continue;
 
       if (typeof plugin.handle !== 'function') {
-        danger('Plugin', `Plugin untuk command "${command}" tidak punya fungsi handle`);
+        danger('Plugin', `Plugin untuk command "${activeCommand}" tidak punya fungsi handle`);
         continue;
       }
 
@@ -390,7 +303,7 @@ async function processMessage(sock, messageInfo) {
       console.log(
         chalk.cyan(
           `╭─[ COMMAND ]────────────────────────\n` +
-            `│ • Command : ${prefix || ''}${command}\n` +
+            `│ • Command : ${activePrefix || ''}${activeCommand}\n` +
             `│ • User    : ${pushName || 'Unknown'} (${senderLid})\n` +
             `│ • Chat    : ${chatType}\n` +
             `╰────────────────────────────────────`
@@ -400,19 +313,31 @@ async function processMessage(sock, messageInfo) {
         incrementCommandHit(command);
       } catch {}
 
-      chatTahap(`Plugin ${command} dijalankan`, messageInfo);
-      const pluginResult = await plugin.handle(sock, messageInfo);
-      chatSelesai(`Plugin ${command} selesai`, messageInfo);
+      chatTahap(`Plugin ${activeCommand} dijalankan`, messageInfo);
+      let pluginResult;
+      try {
+        pluginResult = await plugin.handle(sock, messageInfo);
+      } catch (pluginError) {
+        logCustom('error', pluginError, `ERROR-PLUGIN-${activeCommand}.txt`);
+        chatError(`Plugin ${activeCommand}`, pluginError, messageInfo);
+        danger(activeCommand, `Error di plugin: ${pluginError?.message || pluginError}`);
+        await reportPluginError(sock, {
+          command: activeCommand,
+          prefix: activePrefix,
+          error: pluginError,
+          messageInfo,
+        });
+        return;
+      }
+      chatSelesai(`Plugin ${activeCommand} selesai`, messageInfo);
 
       logTracking(`Plugins - ${command} dijalankan oleh ${senderLid}`);
 
-      // Cek apakah plugin meminta untuk menghentikan eksekusi
       if (pluginResult === false) {
         return;
       }
     }
 
-    // Cek custom dynamic endpoint (.addendpoint) jika tidak ada di folder plugins
     if (!commandFound && command && getCustomEndpoint(command)) {
       commandFound = true;
       try {
@@ -439,27 +364,28 @@ async function processMessage(sock, messageInfo) {
       }
     }
 
-    // sampai sini command tidak di temukan
     if (!commandFound && prefix && command) {
       chatBerhenti('Pencarian command', `command '${prefix}${command}' tidak ada di folder plugins`, messageInfo);
     } else if (!commandFound) {
-      // Pesan biasa (bukan command). Sudah lewat semua handler tanpa dihentikan.
+
       chatSelesai('Pesan biasa - tidak ada command untuk dijalankan', messageInfo);
     }
 
     if (config.commandSimilarity && !commandFound) {
-      const closestCommand = findClosestCommand(command, plugins);
-      if (closestCommand && command != '' && fullText.length < 20 && prefix) {
+      const suggestions = findTopClosestCommands(command, plugins, 3);
+      if (suggestions.length && command != '' && fullText.length < 30 && prefix) {
+        saveTypoSuggestions(remoteJid, senderLid, suggestions, content, prefix);
+        const listLines = suggestions
+          .map((s, idx) => `${idx + 1}. *${prefix}${s.cmd}*`)
+          .join('\n');
         logTracking(`Handler - Command tidak ditemukan (${command})`);
-        logCustom(
-          'info',
-          `_Command *${command}* tidak ditemukan_ \n\n_Apakah maksud Anda *.${closestCommand}*?_`,
-          `ERROR-COMMAND-NOT-FOUND.txt`,
-        );
         return await sock.sendMessage(
           remoteJid,
           {
-            text: `_Command *${command}* tidak ditemukan_ \n\n_Apakah maksud Anda *.${closestCommand}*?_`,
+            text:
+              `_Command *${command}* tidak ditemukan._\n\n` +
+              `*Mungkin maksud Anda:*\n${listLines}\n\n` +
+              `_Balas angka *1*–*${suggestions.length}* (berlaku 3 menit) untuk langsung menjalankan._`,
           },
           { quoted: message },
         );
@@ -483,8 +409,7 @@ async function participantUpdate(sock, messageInfo) {
 
     if (validActions.includes(action)) {
       try {
-        // updateParticipant adalah async: tanpa await, kegagalannya lolos dari
-        // try/catch ini dan menjadi unhandledRejection.
+
         await updateParticipant(sock, id, participants, action);
       } catch (e) {
         console.log('error updateParticipant :', e?.message || e);
@@ -493,28 +418,16 @@ async function participantUpdate(sock, messageInfo) {
       return console.log('action tidak valid :', action);
     }
 
-    // Event ini selalu berasal dari grup. Saat bot dibatasi ke chat pribadi,
-    // fitur grup (welcome, goodbye, dll) tidak boleh ikut jalan.
-    //
-    // Pembaruan cache participant di atas sengaja TETAP dijalankan: owner masih
-    // boleh memakai command di grup, jadi data peserta tidak boleh basi.
     if (!isDestinationAllowed(true)) {
       return;
     }
 
-    // Grup yang belum di-.acc: welcome/left/promote/dll tidak dikirim.
     if (!isAccGroup(id)) {
       return;
     }
 
-    // Jika grup ditemukan
     if (settingGroups) {
-      // Dihitung per ORANG per aksi, bukan per grup.
-      //
-      // Dulu kuncinya cuma `id` (grup), sehingga saat beberapa orang
-      // masuk/keluar berdekatan hanya yang PERTAMA disapa — sisanya terbuang
-      // sebagai "rate limit". Yang perlu ditahan sebenarnya hanya event
-      // berulang untuk orang yang sama.
+
       const target = participants?.[0];
       const kunci = `${id}-${action}-${typeof target === 'string' ? target : target?.id || ''}`;
 
