@@ -163,6 +163,26 @@ async function sendInteractiveMenu(sock, jid, quoted, pushName, text, imageBuffe
    MAIN HANDLER
 ========================= */
 
+async function sendMenuMediaOrText(sock, jid, text, quoted) {
+  try {
+    const buffer = await readFileAsBuffer(MENU_MEDIA_FILE);
+    const msg = { caption: text };
+    const lowerFile = MENU_MEDIA_FILE.toLowerCase();
+    if (lowerFile.endsWith('.mp4')) {
+      msg.video = buffer;
+    } else if (lowerFile.endsWith('.gif')) {
+      msg.video = buffer;
+      msg.gifPlayback = true;
+    } else {
+      msg.image = buffer;
+    }
+    return await sock.sendMessage(jid, msg, { quoted });
+  } catch (err) {
+    console.error('Menu v2 media error:', err?.message || err);
+    return await sock.sendMessage(jid, { text }, { quoted });
+  }
+}
+
 async function handle(sock, messageInfo) {
   const { m, remoteJid, pushName, sender, senderLid, content, command, message } = messageInfo;
 
@@ -196,10 +216,7 @@ async function handle(sock, messageInfo) {
       const buffer = await readFileAsBuffer(MENU_MEDIA_FILE);
       result = await sendInteractiveMenu(sock, remoteJid, message, pushName, style(response), buffer);
     } else if (typeMenu === 'v2') {
-      const buffer = await readFileAsBuffer(MENU_MEDIA_FILE);
-      result = buffer
-        ? await sock.sendMessage(remoteJid, { image: buffer, caption: style(response) }, { quoted: message })
-        : await sock.sendMessage(remoteJid, { text: style(response) }, { quoted: message });
+      result = await sendMenuMediaOrText(sock, remoteJid, style(response), message);
     } else {
       // v1: teks polosan
       result = await sock.sendMessage(remoteJid, { text: style(response) }, { quoted: message });
@@ -221,26 +238,7 @@ ${GROUP_LINK}
       const buffer = await readFileAsBuffer(MENU_MEDIA_FILE);
       result = await sendInteractiveMenu(sock, remoteJid, message, pushName, caption.trim(), buffer);
     } else {
-      const buffer = await readFileAsBuffer(MENU_MEDIA_FILE);
-
-      const msg = {
-        caption,
-      };
-
-      const lowerFile = MENU_MEDIA_FILE.toLowerCase();
-
-      if (lowerFile.endsWith('.mp4')) {
-        msg.video = buffer;
-      } else if (lowerFile.endsWith('.gif')) {
-        msg.video = buffer;
-        msg.gifPlayback = true;
-      } else {
-        msg.image = buffer;
-      }
-
-      result = await sock.sendMessage(remoteJid, msg, {
-        quoted: message,
-      });
+      result = await sendMenuMediaOrText(sock, remoteJid, caption.trim(), message);
     }
   }
 }
