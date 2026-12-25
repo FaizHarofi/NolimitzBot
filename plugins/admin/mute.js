@@ -65,6 +65,7 @@ async function handle(sock, messageInfo) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["mute", "unmute"],
   // Dua fitur berbeda, bukan alias.

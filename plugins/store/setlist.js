@@ -60,6 +60,7 @@ _Ketik *.list* untuk melihat daftar list_ atau ketik .setlist reset untuk mengem
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ['setlist'],
   OnlyPremium: false,

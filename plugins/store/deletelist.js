@@ -82,6 +82,7 @@ function sendMessageWithTemplate(sock, remoteJid, text, quoted) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["dellist", "deletelist"],
   OnlyPremium: false,

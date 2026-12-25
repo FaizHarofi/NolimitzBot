@@ -111,6 +111,7 @@ _Ketik .setproses reset untuk mengembalikan ke semula_`;
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["setproses"],
   OnlyPremium: false,

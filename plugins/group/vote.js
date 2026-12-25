@@ -105,6 +105,7 @@ async function handle(sock, messageInfo) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ['vote', 'upvote', 'downvote', 'checkvote', 'delvote'],
   MenuCommands: 'all',

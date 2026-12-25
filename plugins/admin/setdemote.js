@@ -49,6 +49,7 @@ ${global.group.variable}`;
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["setdemote"],
   OnlyPremium: false,

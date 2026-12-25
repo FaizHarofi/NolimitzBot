@@ -50,6 +50,7 @@ ${global.group.variable}`;
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["setpromote"],
   OnlyPremium: false,

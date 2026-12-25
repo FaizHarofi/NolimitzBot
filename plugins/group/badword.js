@@ -58,6 +58,7 @@ async function sendResponse(sock, remoteJid, text, quotedMessage) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["badword", "listbadword"],
   OnlyPremium: false,

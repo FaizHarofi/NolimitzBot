@@ -65,6 +65,7 @@ ${memberList}`;
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ['gcsider'],
   OnlyPremium: false,

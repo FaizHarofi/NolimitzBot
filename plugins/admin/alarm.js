@@ -168,6 +168,7 @@ async function handle(sock, messageInfo) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ['addalarm', 'alarm', 'listalarm', 'delalarm', 'hapusalarm'],
   // Tiga perintah berbeda dalam satu berkas — semuanya harus tampil di menu,

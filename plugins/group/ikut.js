@@ -62,6 +62,7 @@ async function joinGiveaway(sock, messageInfo) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["ikut"],
   OnlyPremium: false,

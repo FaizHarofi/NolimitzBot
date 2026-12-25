@@ -82,6 +82,7 @@ async function handle(sock, messageInfo) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["kick"],
   OnlyPremium: false,

@@ -141,6 +141,7 @@ async function handleMedia({ isQuoted, type, message }) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["updatelist"],
   OnlyPremium: false,

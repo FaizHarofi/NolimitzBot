@@ -63,6 +63,7 @@ async function handle(sock, messageInfo) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["editsubjek", "editsubject", "editsubjeck", "editjudul"],
   OnlyPremium: false,

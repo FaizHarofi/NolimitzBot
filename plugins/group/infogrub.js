@@ -55,6 +55,7 @@ async function handle(sock, messageInfo) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["infogc", "infogrub", "infogroub", "infogrup", "infogroup"],
   OnlyPremium: false,

@@ -69,6 +69,7 @@ async function handle(sock, messageInfo) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["ttc", "ttt", "tictactoe"],
   OnlyPremium: false,

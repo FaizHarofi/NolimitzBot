@@ -107,6 +107,7 @@ async function handle(sock, messageInfo) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["add"],
   OnlyPremium: false,

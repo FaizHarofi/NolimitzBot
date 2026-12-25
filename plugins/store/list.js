@@ -322,6 +322,7 @@ async function sendMediaMessage(sock, remoteJid, buffer, caption, quoted) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["list"],
   OnlyPremium: false,

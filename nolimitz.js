@@ -43,6 +43,7 @@ const lastMessageTime = createBoundedMap({ max: 5000, ttl: 60 * 60 * 1000 });
 const lastSent_participantUpdate = createBoundedMap({ max: 5000, ttl: 60 * 60 * 1000 });
 
 const destinationNoticeAt = createBoundedMap({ max: 5000, ttl: 60 * 60 * 1000 });
+const groupOnlyNoticeAt = createBoundedMap({ max: 5000, ttl: 10 * 60 * 1000 });
 
 const sessionNoticeAt = createBoundedMap({ max: 5000, ttl: 60 * 60 * 1000 });
 const pluginsPath = path.join(process.cwd(), 'plugins');
@@ -204,6 +205,20 @@ async function processMessage(sock, messageInfo) {
 
     async function cekIzin(plugin, infoPlugin) {
       const cmd = infoPlugin.command;
+
+      if (plugin.OnlyGroup && !isGroup) {
+        chatBerhenti(`Plugin ${cmd}`, 'hanya untuk grup', infoPlugin);
+        const lastNotice = groupOnlyNoticeAt.get(remoteJid);
+        if (!lastNotice || Date.now() - lastNotice > 10 * 60 * 1000) {
+          groupOnlyNoticeAt.set(remoteJid, Date.now());
+          await sock.sendMessage(
+            remoteJid,
+            { text: mess.general.isGroup },
+            { quoted: message },
+          );
+        }
+        return false;
+      }
 
       if (plugin.OnlyPremium && !isPremiumUsers && !isOwnerUsers) {
         logTracking(`Handler - Bukan premium (${cmd})`);

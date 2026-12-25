@@ -100,6 +100,7 @@ async function resetGroupSettings(remoteJid) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["resetgc"],
   OnlyPremium: false,

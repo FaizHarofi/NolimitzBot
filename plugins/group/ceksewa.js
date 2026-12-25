@@ -38,6 +38,7 @@ _*Masa Sewabot:*_ _*${selisihHariSewa}*_`,
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["ceksewa"],
   OnlyPremium: false,

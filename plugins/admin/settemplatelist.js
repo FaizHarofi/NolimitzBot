@@ -71,6 +71,7 @@ _Ketik *.list* untuk melihat daftar list_`;
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["settemplatelist", "templatelist"],
   OnlyPremium: false,

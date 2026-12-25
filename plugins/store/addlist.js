@@ -179,6 +179,7 @@ async function handleMedia({ isQuoted, type, message }) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["addlist"],
   OnlyPremium: false,

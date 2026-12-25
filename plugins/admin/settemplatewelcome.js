@@ -84,6 +84,7 @@ _Hanya diperbolehkan angka dari *1* sampai *7*._`;
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["settemplatewelcome", "templatewelcome"],
   OnlyPremium: false,

@@ -59,6 +59,7 @@ async function handle(sock, messageInfo) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["grub", "group", "grup", "groub", "gc"],
   OnlyPremium: false,

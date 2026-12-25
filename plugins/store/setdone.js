@@ -187,6 +187,7 @@ _Ketik .setdone reset untuk mengembalikan ke semula_`;
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["setdone"],
   OnlyPremium: false,

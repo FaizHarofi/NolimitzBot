@@ -50,6 +50,7 @@ Antilinkwav2: hapus pesan + kick (link WA)
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ['antilink'],
   OnlyPremium: false,

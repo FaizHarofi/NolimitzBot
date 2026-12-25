@@ -200,6 +200,7 @@ async function handle(sock, messageInfo) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ['silent', 'unsilent', 'listsilent'],
   MenuCommands: 'all',

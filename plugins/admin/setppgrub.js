@@ -83,6 +83,7 @@ async function handle(sock, messageInfo) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["setppgc", "setppgroub", "setppgrub", "setppgroup", "setppgrup"],
   OnlyPremium: false,

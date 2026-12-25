@@ -157,6 +157,7 @@ async function startGiveaway(sock, remoteJid, message, jumlahPemenang) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ["giveaway", "mulaigiveaway", "listgiveaway"],
   // Tiga fitur berbeda, bukan alias.

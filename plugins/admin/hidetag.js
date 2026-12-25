@@ -137,6 +137,7 @@ async function sendMedia(sock, remoteJid, type, mediaPath, caption, message, par
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ['hidetag', 'h', 'hidetak'],
   OnlyPremium: false,

@@ -151,6 +151,7 @@ async function handle(sock, messageInfo) {
 }
 
 export default {
+  OnlyGroup: true,
   handle,
   Commands: ['autodelwelcome', 'autodelleft'],
   MenuCommands: 'all', // dua fitur berbeda, keduanya tampil di menu
