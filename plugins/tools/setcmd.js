@@ -28,7 +28,7 @@ async function handle(sock, messageInfo) {
     return await reply(m, out.trimEnd());
   }
 
-  if (command !== 'setcmd' && !isOwner(senderLid)) {
+  if (command !== 'setcmd' && !isOwner(senderLid) && !isOwner(sender)) {
     return await reply(m, mess.general.isOwner);
   }
 

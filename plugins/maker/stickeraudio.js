@@ -750,17 +750,17 @@ async function suaraDariTeks(teks) {
 const BIAYA_LIMIT = 1;
 
 /** Data user yang perlu dipotong limitnya, atau null bila bebas limit. */
-async function userBerlimit(senderLid, remoteJid) {
-  if (!senderLid || isPremiumUser(senderLid) || isOwner(senderLid)) return null;
+async function userBerlimit(senderLid, sender, remoteJid) {
+  if (!senderLid || isPremiumUser(senderLid) || isPremiumUser(sender) || isOwner(senderLid) || isOwner(sender)) return null;
   const grup = await findGroup(remoteJid);
   if (grup?.fitur?.premium && new Date(grup.fitur.premium) > new Date()) return null;
   const data = await findUser(senderLid, 'SA limit');
   return Array.isArray(data) ? data[1] : null;
 }
 
-async function potongLimit(senderLid, remoteJid) {
+async function potongLimit(senderLid, sender, remoteJid) {
   try {
-    const user = await userBerlimit(senderLid, remoteJid);
+    const user = await userBerlimit(senderLid, sender, remoteJid);
     if (user) await updateUser(senderLid, { limit: Math.max(0, user.limit - BIAYA_LIMIT) });
   } catch (error) {
     console.error(`[SA] Gagal memotong limit: ${error?.message || error}`);
@@ -808,7 +808,7 @@ async function handle(sock, messageInfo) {
   // Cek limit SEBELUM mengunduh/mengunggah apa pun (dipotongnya nanti, setelah
   // stiker berhasil terkirim).
   try {
-    const user = await userBerlimit(senderLid, remoteJid);
+    const user = await userBerlimit(senderLid, sender, remoteJid);
     if (user && (user.limit < BIAYA_LIMIT || user.limit < 1)) {
       return sock.sendMessage(remoteJid, { text: mess.general.limit }, { quoted: message });
     }
@@ -916,7 +916,7 @@ async function handle(sock, messageInfo) {
     // Pilihan dua langkah baru dihapus setelah BERHASIL: kalau unduh/kirim
     // gagal, user cukup mengulang langkah kedua tanpa memilih ulang.
     hapusPilihan(remoteJid, user);
-    await potongLimit(senderLid, remoteJid);
+    await potongLimit(senderLid, sender, remoteJid);
   } catch (error) {
     jejak.gagal(ringkas, error);
     await sock.sendMessage(

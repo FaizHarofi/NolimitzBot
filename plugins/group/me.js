@@ -64,9 +64,9 @@ async function handle(sock, messageInfo) {
     );
 
     const roleInGrub = isAdmin ? 'Admin' : 'Member';
-    const role = isOwner(senderLid)
+    const role = isOwner(senderLid) || isOwner(sender)
       ? 'Owner'
-      : isPremiumUser(senderLid)
+      : isPremiumUser(senderLid) || isPremiumUser(sender)
         ? 'Premium'
         : userData.role;
 

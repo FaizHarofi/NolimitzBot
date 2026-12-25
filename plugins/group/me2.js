@@ -10,7 +10,11 @@ async function handle(sock, messageInfo) {
 
   const [docId, userData] = dataUsers;
 
-  const role = isOwner(senderLid) ? 'Owner' : isPremiumUser(senderLid) ? 'Premium' : userData.role;
+  const role = isOwner(senderLid) || isOwner(sender)
+    ? 'Owner'
+    : isPremiumUser(senderLid) || isPremiumUser(sender)
+      ? 'Premium'
+      : userData.role;
 
   let teks = `
 ╭─── _*MY PROFILE*_ 
