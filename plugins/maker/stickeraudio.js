@@ -747,15 +747,11 @@ async function suaraDariTeks(teks) {
  * owner, dan grup premium tidak dipotong.
  * ---------------------------------------------------------------------- */
 
-const BIAYA_LIMIT = 1;
+const BIAYA_LIMIT = 0;
 
 /** Data user yang perlu dipotong limitnya, atau null bila bebas limit. */
 async function userBerlimit(senderLid, sender, remoteJid) {
-  if (!senderLid || isPremiumUser(senderLid) || isPremiumUser(sender) || isOwner(senderLid) || isOwner(sender)) return null;
-  const grup = await findGroup(remoteJid);
-  if (grup?.fitur?.premium && new Date(grup.fitur.premium) > new Date()) return null;
-  const data = await findUser(senderLid, 'SA limit');
-  return Array.isArray(data) ? data[1] : null;
+  return null;
 }
 
 async function potongLimit(senderLid, sender, remoteJid) {
