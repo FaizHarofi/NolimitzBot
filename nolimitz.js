@@ -25,6 +25,7 @@ import { isOwner, hasOwner, isPremiumUser, updateUser, findUser } from './lib/us
 
 import { reloadPlugins } from './lib/plugins.js';
 import { incrementCommandHit, getCustomEndpoint, getSetting } from './lib/database.js';
+import { isGlobalDisabled } from './lib/disableMenu.js';
 import { callCustomEndpoint } from './lib/apiRegistry.js';
 import { logCustom } from './lib/logger.js';
 import { createBoundedMap } from './lib/boundedStore.js';
@@ -231,6 +232,17 @@ async function processMessage(sock, messageInfo) {
         logTracking(`Handler - Bukan Owner (${cmd})`);
         chatBerhenti(`Plugin ${cmd}`, 'khusus owner', infoPlugin);
         await sock.sendMessage(remoteJid, { text: mess.general.isOwner }, { quoted: message });
+        return false;
+      }
+
+      if (!isOwnerUsers && isGlobalDisabled(cmd, plugin.__category)) {
+        logTracking(`Handler - Menu/Fitur dinonaktifkan global (${cmd})`);
+        chatBerhenti(`Plugin ${cmd}`, 'dinonaktifkan oleh owner (global)', infoPlugin);
+        await sock.sendMessage(
+          remoteJid,
+          { text: '⚠️ _Fitur ini sedang dinonaktifkan oleh Owner_' },
+          { quoted: message },
+        );
         return false;
       }
 

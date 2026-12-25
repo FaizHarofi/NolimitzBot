@@ -3,6 +3,7 @@
 import menuProxy, { loadMenuOnce, getMenuBadges } from '../database/menu.js';
 import config from '../config.js';
 import { getSetting } from '../lib/database.js';
+import { filterMenuData, getDisabledMenu } from '../lib/disableMenu.js';
 
 import { readFileAsBuffer } from '../lib/fileHelper.js';
 
@@ -236,7 +237,8 @@ async function handle(sock, messageInfo) {
 
   const category = (content || '').toLowerCase();
 
-  const menuData = await loadMenuOnce();
+  const rawMenuData = await loadMenuOnce();
+  const menuData = filterMenuData(rawMenuData);
   const rawTypeMenu = getSetting('typemenu', config.typemenu || 'v1');
   const typeMenu = ['v1', 'v2', 'v3'].includes(rawTypeMenu) ? rawTypeMenu : 'v1';
 
@@ -245,6 +247,13 @@ async function handle(sock, messageInfo) {
   /* =========================
      CATEGORY MENU
   ========================= */
+
+  if (category && rawMenuData[category] && !menuData[category]) {
+    const { categories } = getDisabledMenu();
+    if (categories.includes(category)) {
+      return await reply(m, `⚠️ _Menu *${category}* sedang dinonaktifkan oleh Owner._`);
+    }
+  }
 
   if (category && menuData[category]) {
     const response = formatMenu(category, menuData[category]);

@@ -45,12 +45,16 @@ async function handle(sock, messageInfo) {
   }
 
   try {
-    const result = await removeFiturFromBlock(remoteJid, content);
+    const target = content.trim().toLowerCase();
+    const removedCat = await removeFiturFromBlock(remoteJid, `cat:${target}`);
+    const removedCmd = removedCat ? false : await removeFiturFromBlock(remoteJid, target);
+    const result = removedCat || removedCmd;
     if (result) {
+      const label = removedCat ? `Kategori menu *${target}*` : `Fitur *${target}*`;
       await sendMessageWithMention(
         sock,
         remoteJid,
-        `✅ _Fitur ${content} berhasil di aktifkan untuk grub ini_`,
+        `✅ _${label} berhasil diaktifkan kembali untuk grup ini_`,
         message,
         senderType
       );
@@ -58,7 +62,7 @@ async function handle(sock, messageInfo) {
       await sendMessageWithMention(
         sock,
         remoteJid,
-        `⚠️ _*${content}* tidak di temukan di banfitur_`,
+        `⚠️ _*${target}* tidak ditemukan di banfitur_`,
         message,
         senderType
       );
