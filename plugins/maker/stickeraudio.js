@@ -48,6 +48,7 @@ import ff from 'fluent-ffmpeg';
 import { path as ffmpegPath } from '@ffmpeg-installer/ffmpeg';
 import webpmux from 'node-webpmux';
 
+import { prepareWAMessageMedia } from 'baileys';
 import config from '../../config.js';
 import mess from '../../strings.js';
 import { isOwner, isPremiumUser, findUser, updateUser } from '../../lib/users.js';
@@ -499,18 +500,20 @@ function unduhDariProto(message, remoteJid, media) {
 
 /** Unggah stiker + audio ke CDN WhatsApp, lalu kirim sebagai sound sticker. */
 async function kirimStikerAudio(sock, remoteJid, message, stiker, audio, langkah) {
-  const upAudio = await langkah('upload audio', 60_000, () =>
-    sock.waUploadToServer(fs.readFileSync(audio.file), { type: 'audio', mimetype: MIME_AUDIO }),
+  const { audioMessage } = await langkah('upload audio', 60_000, () =>
+    prepareWAMessageMedia(
+      { audio: fs.readFileSync(audio.file), mimetype: MIME_AUDIO, ptt: false },
+      { upload: sock.waUploadToServer },
+    ),
   );
 
   await kirimStikerSuara(sock, remoteJid, {
     webpBuffer: stiker.webpBuffer,
     isAnimated: stiker.isAnimated,
     audioMessage: {
-      ...fieldMedia(upAudio, MIME_AUDIO),
-      seconds: audio.seconds,
+      ...audioMessage,
+      seconds: audio.seconds ?? audioMessage.seconds,
       ptt: false,
-      ...(upAudio.streamingSidecar ? { streamingSidecar: upAudio.streamingSidecar } : {}),
     },
     quoted: message,
     langkah,
