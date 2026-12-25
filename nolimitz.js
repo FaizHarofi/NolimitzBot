@@ -226,32 +226,6 @@ async function processMessage(sock, messageInfo) {
         isGrubPremium = true;
       }
 
-      if (!isPremiumUsers && !isOwnerUsers && plugin.limitDeduction && !isGrubPremium) {
-        try {
-          const dataUsers = await findUser(senderLid, 'Debug 1');
-          if (!dataUsers) {
-            chatBerhenti(`Plugin ${cmd}`, `data user ${senderLid} tidak ditemukan`, infoPlugin);
-            return false;
-          }
-
-          const [docId, userData] = dataUsers;
-
-          const isLimitExceeded = userData.limit < plugin.limitDeduction || userData.limit < 1;
-          if (isLimitExceeded) {
-            logTracking('Handler - Limit habis ');
-            chatBerhenti(`Plugin ${cmd}`, 'limit user habis', infoPlugin);
-            await sock.sendMessage(remoteJid, { text: mess.general.limit }, { quoted: message });
-            return false;
-          }
-
-          await updateUser(senderLid, {
-            limit: userData.limit - plugin.limitDeduction,
-          });
-        } catch (error) {
-          console.error(`Terjadi kesalahan saat mengurangi limit pengguna: ${error.message}`);
-        }
-      }
-
       return true;
     }
 

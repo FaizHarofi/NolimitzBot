@@ -24,12 +24,12 @@ const MENU_MEDIA_FILE = '@assets/allmenu.jpg';
    USER ROLE
 ========================= */
 
-function getUserRole(sender) {
-  if (isOwner(sender)) {
+function getUserRole(senderLid, sender) {
+  if (isOwner(senderLid) || isOwner(sender)) {
     return 'Owner';
   }
 
-  if (isPremiumUser(sender)) {
+  if (isPremiumUser(senderLid) || isPremiumUser(sender)) {
     return 'Premium';
   }
 
@@ -230,7 +230,7 @@ async function sendMenuMediaOrText(sock, jid, text, quoted) {
 async function handle(sock, messageInfo) {
   const { m, remoteJid, pushName, sender, senderLid, content, command, message } = messageInfo;
 
-  const roleUser = getUserRole(senderLid);
+  const roleUser = getUserRole(senderLid, sender);
 
   const date = getCurrentDate();
 

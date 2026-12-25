@@ -1,103 +1,73 @@
-import ApiAutoresbotModule from 'api-autoresbot';
-const ApiAutoresbot = ApiAutoresbotModule.default || ApiAutoresbotModule;
-
-import config from '../../config.js';
-
 import { findUser, isOwner, isPremiumUser } from '../../lib/users.js';
-import { getGroupMetadata, getProfilePictureUrl } from '../../lib/cache.js';
-
-const getCountryFlag = (sender) => {
-  const countryCode = sender.slice(0, 2); // Dua angka pertama
-  const flagMap = {
-    62: './62.png', // Indonesia
-    60: './60.png', // Malaysia
-  };
-  return flagMap[countryCode] || './0.png';
-};
-
-const getAchievementBadge = (achievement) => {
-  const achievementsList = [
-    'gamers',
-    'coding',
-    'conqueror',
-    '100',
-    'content creator',
-    'fotografer',
-    'music',
-    'ilmuwan',
-    'petualang',
-    'hacker',
-    'snake',
-    'bull',
-    'bear',
-    'tiger',
-    'cobra',
-    'wolf',
-    'imortal',
-  ];
-  return achievementsList.includes(achievement) ? `./${achievement}.png` : './gamers.png';
-};
+import { getGroupMetadata } from '../../lib/cache.js';
+import { getRpgProfile } from '../../lib/rpg.js';
 
 async function handle(sock, messageInfo) {
   try {
     const { remoteJid, isGroup, message, sender, senderLid, pushName } = messageInfo;
-    const Nosender = senderLid.split('@')[0];
+    const dataUsers = await findUser(senderLid, 'me');
+    const userData = dataUsers?.[1] || {};
 
-    const dataUsers = await findUser(senderLid);
-    if (!dataUsers) return;
-
-    const [docId, userData] = dataUsers;
-
-    if (!isGroup) {
-      await sock.sendMessage(remoteJid, { text: 'Gunakan .me2 ya kak' }, { quoted: message });
-      return;
+    let roleInGroup = '-';
+    if (isGroup) {
+      const groupMetadata = await getGroupMetadata(sock, remoteJid);
+      const participants = groupMetadata?.participants || [];
+      const isAdmin = participants.some(
+        (p) => (p.phoneNumber === sender || p.id === senderLid) && p.admin
+      );
+      roleInGroup = isAdmin ? 'Admin' : 'Member';
     }
 
-    await sock.sendMessage(remoteJid, {
-      react: { text: '⏳', key: message.key },
-    });
+    const role =
+      isOwner(senderLid) || isOwner(sender)
+        ? 'Owner'
+        : isPremiumUser(senderLid) || isPremiumUser(sender)
+          ? 'Premium'
+          : userData.role || 'User';
 
-    const groupMetadata = await getGroupMetadata(sock, remoteJid);
-    const participants = groupMetadata.participants;
-    const isAdmin = participants.some(
-      (p) => (p.phoneNumber === sender || p.id === senderLid) && p.admin,
+    const displayNum = (sender || senderLid || '-').split('@')[0];
+    const rpg = getRpgProfile(senderLid);
+
+    const lines = [
+      `╭––「 *PROFIL USER* 」`,
+      `┆ダ Nama    : *${userData.username || pushName || 'User'}*`,
+      `┆ダ Nomor   : ${displayNum}`,
+      `┆ダ Status  : *${role}*`,
+    ];
+
+    if (isGroup) {
+      lines.push(`┆ダ Grup    : ${roleInGroup}`);
+    }
+
+    lines.push(
+      `┆ダ Level   : ${userData.level || 1}`,
+      `┆ダ Money   : ${(userData.money || 0).toLocaleString('id-ID')}`,
+      `┆ダ Badge   : ${userData.achievement || 'gamers'}`
     );
 
-    const roleInGrub = isAdmin ? 'Admin' : 'Member';
-    const role = isOwner(senderLid)
-      ? 'Owner'
-      : isPremiumUser(senderLid)
-        ? 'Premium'
-        : userData.role;
+    if (rpg) {
+      lines.push(
+        `╰──────────────༓`,
+        ``,
+        `╭––「 *STATISTIK RPG* 」`,
+        `┆ダ Nama    : ${rpg.name}`,
+        `┆ダ Level   : ${rpg.level} (EXP ${rpg.exp}/${rpg.level * 100})`,
+        `┆ダ HP      : ${rpg.hp}/${rpg.max_hp}`,
+        `┆ダ Rumah   : ${rpg.house}`
+      );
+    }
 
-    const ppUser = await getProfilePictureUrl(sock, senderLid);
-    const flag = getCountryFlag(senderLid);
-    const achievement = getAchievementBadge(userData.achievement);
+    lines.push(`╰──────────────༓`);
 
-    const api = new ApiAutoresbot(config.APIKEY);
-    const buffer = await api.getBuffer('/api/maker/profile4', {
-      name: userData.username || pushName,
-      level_cache: userData.level_cache || 0,
-      nosender: Nosender,
-      role,
-      level: userData.level || 0,
-      money: userData.money || 0,
-      limit: userData.limit || 0,
-      roleInGrub,
-      flag,
-      badge: achievement,
-      pp: ppUser,
-    });
-
-    await sock.sendMessage(remoteJid, { image: buffer, caption: '' }, { quoted: message });
+    await sock.sendMessage(remoteJid, { text: lines.join('\n') }, { quoted: message });
   } catch (error) {
-    console.error('Error in handle function:', error.message);
+    console.error('Error in me plugin:', error.message);
   }
 }
 
 export default {
   handle,
-  Commands: ['me', 'limit'],
+  Commands: ['me', 'profile'],
   OnlyPremium: false,
   OnlyOwner: false,
 };
