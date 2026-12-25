@@ -46,17 +46,6 @@ const DATA_OWNER = []; // Contoh: ['628xxxxxxxxxx, NamaOwner'] atau ['628xxxxxxx
 // Konfiqurasi Chat
 const ANTI_CALL = false; // jika true (setiap yang nelpon pribadi akan di block)
 const AUTO_READ = false; // jika true (setiap chat akan di baca/centang 2 biru)
-const AUTO_BACKUP = false; // jika true (setiap restart server & tiap 4 jam, data backup dikirim ke Telegram - isi TELEGRAM di bawah);
-
-// Konfiqurasi Backup Telegram (dipakai .backuptele & AUTO_BACKUP)
-// Token   : dari @BotFather -> /newbot -> salin token (format 123456789:AAE-xxxx)
-// Chat ID : buka Telegram, cari @Get_myidrobot, klik Start - ID kamu tampil di sana
-//           (untuk grup: ketik .backuptele id di WhatsApp; id grup diawali tanda minus)
-// Biarkan kosong jika tidak dipakai.
-const TELEGRAM_BOT_TOKEN = '';
-const TELEGRAM_CHAT_ID = '';
-// Tidak dipakai lagi: AUTO_BACKUP sekarang selalu (dan hanya) dikirim ke Telegram.
-const AUTO_BACKUP_TELEGRAM = false;
 const MIDNIGHT_RESTART = false; // Restart setiap jam 12 malam
 const PRESENCE_UPDATE = ''; // unavailable, available, composing, recording, paused
 const ALWAYS_ONLINE = true; // jika true (bot selalu tampil "aktif" di Perangkat Tertaut)
@@ -119,12 +108,6 @@ const config = {
   trace_chat: TRACE_CHAT,
   anticall: ANTI_CALL,
   autoread: AUTO_READ,
-  autobackup: AUTO_BACKUP,
-  autobackup_telegram: AUTO_BACKUP_TELEGRAM,
-  TELEGRAM: {
-    token: TELEGRAM_BOT_TOKEN,
-    chat_id: TELEGRAM_CHAT_ID,
-  },
   PresenceUpdate: PRESENCE_UPDATE,
   always_online: ALWAYS_ONLINE,
   typewelcome: TYPE_WELCOME,

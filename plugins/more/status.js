@@ -42,7 +42,6 @@ ${barisGrup}│◧ Grup di-acc : ${jumlahAcc}
 │
 │◧ Autoread : ${ya(config.autoread)}
 │◧ Anti Call : ${ya(config.anticall)}
-│◧ Auto Backup : ${ya(config.autobackup)}
 │◧ Selalu Online : ${ya(config.always_online !== false)}
 │
 │◧ Uptime : ${formatUptime(process.uptime())}
