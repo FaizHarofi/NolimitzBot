@@ -1,3 +1,4 @@
+import { jidNormalizedUser } from "baileys";
 import { downloadQuotedMedia, downloadMedia } from "../../lib/utils.js";
 import config from "../../config.js";
 import path from "path";
@@ -16,7 +17,19 @@ async function handle(sock, messageInfo) {
     const mediaType = isQuoted ? `${isQuoted.type}Message` : `${type}Message`;
 
     if (media && mediaType === "imageMessage") {
-      const botJid = `${config.phone_number_bot}@s.whatsapp.net`;
+      const rawBotNumber = global.phone_number_bot || config.phone_number_bot;
+      const botJid = sock.user?.id
+        ? jidNormalizedUser(sock.user.id)
+        : rawBotNumber
+        ? `${rawBotNumber}@s.whatsapp.net`
+        : "";
+      if (!botJid) {
+        return await sock.sendMessage(
+          remoteJid,
+          { text: "⚠️ _Nomor bot belum terdeteksi._" },
+          { quoted: message }
+        );
+      }
       // Path lengkap ke folder tmp
       const mediaPath = path.join(rootDir, "tmp", media);
 
